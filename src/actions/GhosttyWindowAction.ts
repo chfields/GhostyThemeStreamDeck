@@ -22,6 +22,9 @@ const usedIndices = new Set<number>();
 // Shared state manager instance
 let stateManager: WindowStateManager | null = null;
 
+// Track last rendered state per button to skip no-op updates
+const lastRenderedState = new Map<string, string>();
+
 // Images for each state
 const STATE_IMAGES: Record<string, string> = {
   asking: 'images/asking',
@@ -112,6 +115,7 @@ export class GhosttyWindowAction extends SingletonAction {
     buttonAssignments.delete(actionId);
     keyDownTimestamps.delete(actionId);
     workstreamAssignments.delete(actionId);
+    lastRenderedState.delete(actionId);
 
     // Stop state manager if no buttons left
     if (activeActions.size === 0 && stateManager) {
@@ -145,6 +149,7 @@ export class GhosttyWindowAction extends SingletonAction {
       const window = windows[buttonIndex];
       try {
         await stateManager.focusWindow(window.id);
+        lastRenderedState.delete(actionId);
         await actionInstance.setTitle('...');
         setTimeout(async () => {
           if (stateManager) {
@@ -191,6 +196,7 @@ export class GhosttyWindowAction extends SingletonAction {
       } else if (assignment) {
         // Workstream button: launch the workstream
         try {
+          lastRenderedState.delete(actionId);
           await actionInstance.setTitle('...');
           await stateManager.launchWorkstream(assignment.id);
         } catch (err) {
@@ -224,6 +230,7 @@ export class GhosttyWindowAction extends SingletonAction {
     } else {
       // Short press on dice button: launch random
       try {
+        lastRenderedState.delete(actionId);
         await actionInstance.setTitle('...');
         await stateManager.launchRandom();
         setTimeout(async () => {
@@ -394,8 +401,12 @@ export class GhosttyWindowAction extends SingletonAction {
     buttonIndex: number,
     windows: GhosttyWindow[]
   ): Promise<void> {
+    const actionId = actionInstance.id;
+
     if (buttonIndex >= windows.length) {
-      // No window for this button - show dice icon to launch random
+      const stateKey = 'dice';
+      if (lastRenderedState.get(actionId) === stateKey) return;
+      lastRenderedState.set(actionId, stateKey);
       await actionInstance.setTitle('');
       await actionInstance.setImage(STATE_IMAGES.launchRandom);
       return;
@@ -406,10 +417,14 @@ export class GhosttyWindowAction extends SingletonAction {
     // Set title to display name, formatted for multiple lines
     const displayName = window.displayName || window.title;
     const formattedTitle = this.formatTitle(displayName);
-    await actionInstance.setTitle(formattedTitle);
-
-    // Set image based on Claude state
     const imageKey = window.claudeState === 'notRunning' ? 'notRunning' : window.claudeState;
+
+    // Skip update if nothing changed for this button
+    const stateKey = `${window.id}|${imageKey}|${formattedTitle}`;
+    if (lastRenderedState.get(actionId) === stateKey) return;
+    lastRenderedState.set(actionId, stateKey);
+
+    await actionInstance.setTitle(formattedTitle);
     await actionInstance.setImage(STATE_IMAGES[imageKey] || STATE_IMAGES.notRunning);
   }
 

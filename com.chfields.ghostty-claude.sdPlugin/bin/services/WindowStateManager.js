@@ -126,7 +126,11 @@ class WindowStateManager {
             // Secondary sort: most recently finished working comes first
             const finishedA = this.finishedWorkingAt.get(a.id) ?? 0;
             const finishedB = this.finishedWorkingAt.get(b.id) ?? 0;
-            return finishedB - finishedA; // More recent first
+            if (finishedA !== finishedB) {
+                return finishedB - finishedA; // More recent first
+            }
+            // Stable tiebreaker: sort by window ID to prevent flickering
+            return a.id.localeCompare(b.id);
         });
     }
     /**
@@ -162,11 +166,12 @@ class WindowStateManager {
             // Track state transitions before sorting
             this.trackStateTransitions(windows);
             const sortedWindows = this.sortWindowsByPriority(windows);
-            const windowsJson = JSON.stringify(sortedWindows);
+            // Build a stable fingerprint using only display-relevant fields in deterministic order
+            const fingerprint = sortedWindows.map(w => `${w.id}|${w.claudeState}|${w.displayName || ''}|${w.title || ''}|${w.workstreamName || ''}`).join('\n');
             // Check if windows have changed
-            const hasChanges = windowsJson !== this.lastWindowsJson;
+            const hasChanges = fingerprint !== this.lastWindowsJson;
             if (hasChanges) {
-                this.lastWindowsJson = windowsJson;
+                this.lastWindowsJson = fingerprint;
                 this.currentWindows = sortedWindows;
                 // Notify listeners
                 const change = {

@@ -204,13 +204,17 @@ export class WindowStateManager {
       this.trackStateTransitions(windows);
 
       const sortedWindows = this.sortWindowsByPriority(windows);
-      const windowsJson = JSON.stringify(sortedWindows);
+
+      // Build a stable fingerprint using only display-relevant fields in deterministic order
+      const fingerprint = sortedWindows.map(w =>
+        `${w.id}|${w.claudeState}|${w.displayName || ''}|${w.title || ''}|${w.workstreamName || ''}`
+      ).join('\n');
 
       // Check if windows have changed
-      const hasChanges = windowsJson !== this.lastWindowsJson;
+      const hasChanges = fingerprint !== this.lastWindowsJson;
 
       if (hasChanges) {
-        this.lastWindowsJson = windowsJson;
+        this.lastWindowsJson = fingerprint;
         this.currentWindows = sortedWindows;
 
         // Notify listeners
