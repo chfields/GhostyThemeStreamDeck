@@ -4,17 +4,17 @@
   <g>
     <!-- Ghostty mascot (pixel art, white on orange) -->
     <!-- Body (wide rectangle) -->
-    <rect x="46" y="24" width="52" height="24" fill="#FFFFFF"/>
+    <rect x="46" y="96" width="52" height="24" fill="#FFFFFF"/>
     <!-- Eyes (small vertical slits near top) -->
-    <rect x="58" y="28" width="4" height="6" fill="#F59E0B"/>
-    <rect x="82" y="28" width="4" height="6" fill="#F59E0B"/>
+    <rect x="58" y="100" width="4" height="6" fill="#F59E0B"/>
+    <rect x="82" y="100" width="4" height="6" fill="#F59E0B"/>
     <!-- Arms (small nubs on sides, mid-body) -->
-    <rect x="38" y="32" width="8" height="8" fill="#FFFFFF"/>
-    <rect x="98" y="32" width="8" height="8" fill="#FFFFFF"/>
+    <rect x="38" y="104" width="8" height="8" fill="#FFFFFF"/>
+    <rect x="98" y="104" width="8" height="8" fill="#FFFFFF"/>
     <!-- Legs (4 legs - two pairs with wide gap) -->
-    <rect x="48" y="48" width="6" height="8" fill="#FFFFFF"/>
-    <rect x="58" y="48" width="6" height="8" fill="#FFFFFF"/>
-    <rect x="80" y="48" width="6" height="8" fill="#FFFFFF"/>
-    <rect x="90" y="48" width="6" height="8" fill="#FFFFFF"/>
+    <rect x="48" y="120" width="6" height="8" fill="#FFFFFF"/>
+    <rect x="58" y="120" width="6" height="8" fill="#FFFFFF"/>
+    <rect x="80" y="120" width="6" height="8" fill="#FFFFFF"/>
+    <rect x="90" y="120" width="6" height="8" fill="#FFFFFF"/>
   </g>
 </svg>

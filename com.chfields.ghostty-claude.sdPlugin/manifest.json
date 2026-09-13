@@ -28,7 +28,7 @@
       "States": [
         {
           "Image": "images/not-running",
-          "TitleAlignment": "bottom",
+          "TitleAlignment": "top",
           "FontSize": "14"
         }
       ],
