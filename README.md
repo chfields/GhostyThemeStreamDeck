@@ -144,4 +144,6 @@ The plugin's ID is still `com.chfields.ghostty-claude`, from its first name. Cha
 
 ## License
 
-MIT
+[MIT](LICENSE)
+
+This is an independent project. It isn't made, endorsed or supported by Anthropic, OpenAI or Elgato. Claude, ChatGPT, Codex and Stream Deck, and their logos, belong to their owners.
