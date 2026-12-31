@@ -37,6 +37,21 @@
       "SupportedInMultiActions": false,
       "VisibleInActionsList": true,
       "Controllers": ["Keypad"]
+    },
+    {
+      "Icon": "images/action",
+      "Name": "Claude Usage",
+      "States": [
+        {
+          "Image": "images/usage",
+          "ShowTitle": false
+        }
+      ],
+      "Tooltip": "Shows weekly Claude plan usage. Press to refresh.",
+      "UUID": "com.chfields.ghostty-claude.usage",
+      "SupportedInMultiActions": false,
+      "VisibleInActionsList": true,
+      "Controllers": ["Keypad"]
     }
   ]
 }

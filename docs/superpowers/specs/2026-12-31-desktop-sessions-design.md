@@ -45,9 +45,9 @@ Claude. (Assumption, stated in conversation and not corrected.)
 
 | Situation | State |
 |---|---|
-| Busy, and the hooks recorded "asking" with nothing written to the transcript since | asking |
-| Busy otherwise | working |
-| Idle, last hook state asking | asking |
+| Waiting (Claude Code's own status while a prompt is open) | asking |
+| Busy | working |
+| Idle, last reply ended with a question | asking |
 | Idle otherwise | waiting |
 | Running with an unknown status | running |
 
@@ -78,6 +78,13 @@ session gets a new process each time the app restarts it.
   before building on it; if it fails, stop and agree a fallback.
 - These files and the link are internal to Claude, so an update can change them.
   Unreadable data hides desktop buttons rather than breaking Ghostty ones.
+
+## Added later: usage button
+
+A second action, "Claude Usage", shows weekly plan usage for all models, its reset day, and a bar that
+turns amber at 70% and red at 90%. It runs `claude -p /usage`, which uses no tokens, every 10 minutes and on
+press. If a refresh fails, the last reading stays, marked as not updated. The button's `configDir` setting
+picks the account folder.
 
 ## Not included
 

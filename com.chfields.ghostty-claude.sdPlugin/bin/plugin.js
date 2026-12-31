@@ -4825,8 +4825,8 @@ var DeviceClient = class {
   }
 };
 var __isDebugMode = void 0;
-function get(path5, source) {
-  const props = path5.split(".");
+function get(path6, source) {
+  const props = path6.split(".");
   return props.reduce((obj, prop) => obj && obj[prop], source);
 }
 function isDebugMode() {
@@ -5186,11 +5186,11 @@ function getManifest() {
   return manifest ??= readManifest();
 }
 function readManifest() {
-  const path5 = (0, import_node_path.join)(process.cwd(), "manifest.json");
-  if (!(0, import_node_fs.existsSync)(path5)) {
+  const path6 = (0, import_node_path.join)(process.cwd(), "manifest.json");
+  if (!(0, import_node_fs.existsSync)(path6)) {
     throw new Error("Failed to read manifest.json as the file does not exist.");
   }
-  return JSON.parse((0, import_node_fs.readFileSync)(path5, {
+  return JSON.parse((0, import_node_fs.readFileSync)(path6, {
     encoding: "utf-8",
     flag: "r"
   }).toString());
@@ -5602,7 +5602,7 @@ var ThemePickerClient = class {
   /**
    * Make an HTTP request to the API
    */
-  request(method, path5) {
+  request(method, path6) {
     return new Promise(async (resolve, reject) => {
       const port = await this.getPort();
       if (!port) {
@@ -5612,7 +5612,7 @@ var ThemePickerClient = class {
       const options = {
         hostname: "localhost",
         port,
-        path: path5,
+        path: path6,
         method,
         headers: {
           "Content-Type": "application/json"
@@ -5713,17 +5713,20 @@ var path4 = __toESM(require("node:path"));
 var path3 = __toESM(require("node:path"));
 var STOPPED_ASKING_MS = 24 * 60 * 60 * 1e3;
 function resolveState(status, hook) {
-  const asking = hook?.state === "asking";
-  if (status === "idle") {
-    return asking ? "asking" : "waiting";
+  switch (status) {
+    case "waiting":
+      return "asking";
+    case "busy":
+      return "working";
+    case "idle":
+      return hook?.state === "asking" && hook.kind !== "permission" ? "asking" : "waiting";
+    default:
+      return "running";
   }
-  if (status === "busy") {
-    return asking && !wroteSince(hook) ? "asking" : "working";
-  }
-  return "running";
 }
-function wroteSince(hook) {
-  return (hook.transcriptMtimeMs ?? 0) >= hook.timestampMs + 1e3;
+function stoppedAsking(hook) {
+  if (hook.state !== "asking") return false;
+  return hook.kind !== "permission" || (hook.transcriptMtimeMs ?? 0) < hook.timestampMs + 1e3;
 }
 function buildDesktopItems(live, hooks, records, nowMs) {
   const hookBySession = newestBy(hooks, (h) => h.sessionId, (h) => h.timestampMs);
@@ -5747,7 +5750,7 @@ function buildDesktopItems(live, hooks, records, nowMs) {
   const runningAnywhere = new Set(live.map((s) => s.sessionId));
   for (const record of records) {
     const hook = record.cliSessionId ? hookBySession.get(record.cliSessionId) : void 0;
-    if (hook?.state === "asking" && nowMs - hook.timestampMs < STOPPED_ASKING_MS && !record.isArchived && !liveDesktop.has(record.sessionId) && !runningAnywhere.has(hook.sessionId)) {
+    if (hook && stoppedAsking(hook) && nowMs - hook.timestampMs < STOPPED_ASKING_MS && !record.isArchived && !liveDesktop.has(record.sessionId) && !runningAnywhere.has(hook.sessionId)) {
       items.push(toItem(record.sessionId, record.title || path3.basename(record.cwd), "asking"));
     }
   }
@@ -5810,6 +5813,7 @@ var DesktopSessionClient = class {
         state,
         sessionId,
         timestampMs: json.timestamp * 1e3,
+        kind: text(json.prompt?.kind),
         transcriptMtimeMs: transcript ? await modifiedAt(transcript) : void 0
       };
     }));
@@ -6442,9 +6446,97 @@ _init = __decoratorStart(_a);
 GhosttyWindowAction = __decorateElement(_init, 0, "GhosttyWindowAction", _GhosttyWindowAction_decorators, GhosttyWindowAction);
 __runInitializers(_init, 1, GhosttyWindowAction);
 
+// src/services/planUsage.ts
+var import_node_child_process2 = require("node:child_process");
+var fs4 = __toESM(require("node:fs"));
+var os3 = __toESM(require("node:os"));
+var path5 = __toESM(require("node:path"));
+var import_node_util2 = require("node:util");
+function parseUsage(text2) {
+  const line = text2.match(/^Current week \(all models\): (\d+)% used.*$/m);
+  if (!line) return null;
+  return { percent: Number(line[1]), resets: line[0].match(/resets (\w+ \d+)/)?.[1] ?? null };
+}
+async function readUsage(configDir, run = runClaude, baseEnv = process.env) {
+  const env = Object.fromEntries(
+    Object.entries(baseEnv).filter(([name]) => !/^(CLAUDE|ANTHROPIC_|AWS_)/.test(name))
+  );
+  env.USER ??= os3.userInfo().username;
+  if (configDir) env.CLAUDE_CONFIG_DIR = configDir;
+  try {
+    return parseUsage(await run(["-p", "/usage", "--no-session-persistence", "--safe-mode"], env));
+  } catch {
+    return null;
+  }
+}
+async function runClaude(args, env) {
+  const command = [path5.join(os3.homedir(), ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"].find((file) => fs4.existsSync(file)) ?? "claude";
+  const running = (0, import_node_util2.promisify)(import_node_child_process2.execFile)(command, args, { env, cwd: os3.tmpdir(), timeout: 6e4 });
+  running.child.stdin?.end();
+  return (await running).stdout;
+}
+var COLOURS = { ok: "#22C55E", high: "#F59E0B", full: "#EF4444", old: "#6B7280" };
+function usageImage(usage, old = false) {
+  const percent = usage?.percent ?? 0;
+  const level = old || !usage ? "old" : percent >= 90 ? "full" : percent >= 70 ? "high" : "ok";
+  const footer = old ? "not updated" : !usage ? "no reading" : usage.resets ? `resets ${usage.resets}` : "";
+  const text2 = (y, size, fill, content) => `<text x="72" y="${y}" font-family="Helvetica, Arial" font-size="${size}" font-weight="bold" fill="${fill}" text-anchor="middle">${content}</text>`;
+  const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-level="${level}">
+<rect width="144" height="144" rx="16" fill="#1F2937"/>
+${text2(32, 20, "#D1D5DB", "Weekly")}
+${text2(82, 46, "#FFFFFF", usage ? `${percent}%` : "--")}
+<rect x="16" y="96" width="112" height="12" rx="6" fill="#374151"/>
+<rect x="16" y="96" width="${112 * Math.min(percent, 100) / 100}" height="12" rx="6" fill="${COLOURS[level]}"/>
+${text2(130, 17, "#D1D5DB", footer)}
+</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+// src/actions/UsageAction.ts
+var REFRESH_MS = 10 * 60 * 1e3;
+var _UsageAction_decorators, _init2, _a2;
+_UsageAction_decorators = [action({ UUID: "com.chfields.ghostty-claude.usage" })];
+var UsageAction = class extends (_a2 = SingletonAction) {
+  constructor() {
+    super(...arguments);
+    this.buttons = /* @__PURE__ */ new Map();
+  }
+  async onWillAppear(ev) {
+    const { action: button, payload } = ev;
+    clearInterval(this.buttons.get(button.id)?.timer);
+    const timer = setInterval(() => void this.refresh(button, payload.settings.configDir), REFRESH_MS);
+    this.buttons.set(button.id, { timer, last: this.buttons.get(button.id)?.last ?? null, busy: false });
+    await this.refresh(button, payload.settings.configDir);
+  }
+  onWillDisappear(ev) {
+    clearInterval(this.buttons.get(ev.action.id)?.timer);
+    this.buttons.delete(ev.action.id);
+  }
+  async onKeyDown(ev) {
+    await this.refresh(ev.action, ev.payload.settings.configDir);
+  }
+  async refresh(button, configDir) {
+    const state = this.buttons.get(button.id);
+    if (!state || state.busy) return;
+    state.busy = true;
+    try {
+      const usage = await readUsage(configDir);
+      if (!usage) streamDeck.logger.warn("Could not read plan usage; is Claude Code signed in?");
+      state.last = usage ?? state.last;
+      await button.setImage(usageImage(state.last, !usage && state.last !== null));
+    } finally {
+      state.busy = false;
+    }
+  }
+};
+_init2 = __decoratorStart(_a2);
+UsageAction = __decorateElement(_init2, 0, "UsageAction", _UsageAction_decorators, UsageAction);
+__runInitializers(_init2, 1, UsageAction);
+
 // src/plugin.ts
 streamDeck.logger.setLevel(LogLevel.DEBUG);
 streamDeck.actions.registerAction(new GhosttyWindowAction());
+streamDeck.actions.registerAction(new UsageAction());
 streamDeck.connect();
 /*! Bundled license information:
 

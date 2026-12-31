@@ -5,7 +5,7 @@ Stream Deck plugin that shows what each Claude Code session is doing, in Ghostty
 ## Requirements
 
 - macOS 11.0 or later
-- [GhosttyThemePicker](https://github.com/chfields/GhosttyThemePicker), running for Ghostty windows. Its hooks also supply the asking state for desktop sessions, which works while the app is closed.
+- [GhosttyThemePicker](https://github.com/chfields/GhosttyThemePicker), running for Ghostty windows. Its hooks also spot questions in desktop sessions' replies, even while the app is closed.
 - The Claude desktop app, for desktop sessions
 - [Elgato Stream Deck](https://www.elgato.com/stream-deck) with Stream Deck software v6.0+
 - [Ghostty](https://ghostty.org/) terminal
@@ -16,8 +16,8 @@ Buttons show Ghostty windows and Claude desktop sessions in one list. Either sou
 
 - **Ghostty windows** come from the GhosttyThemePicker app over a local HTTP API (port 49876).
 - **Desktop sessions** are read from files Claude keeps on this Mac. The plugin never writes to them:
-  - `~/.claude/sessions`: running sessions, and whether each is busy or idle
-  - `~/.claude-states`: asking or waiting, written by GhosttyThemePicker's hooks
+  - `~/.claude/sessions`: running sessions, and whether each is busy, idle or waiting on a prompt
+  - `~/.claude-states`: whether Claude's last reply asked a question, written by GhosttyThemePicker's hooks
   - `~/Library/Application Support/Claude/claude-code-sessions`: titles and archived sessions
 
 The files in the first and last folders are internal to Claude, so a Claude update could change them. If that happens, desktop buttons disappear and Ghostty buttons keep working.
@@ -43,6 +43,12 @@ Each button shows:
 ### Button Actions
 
 - **Press** - Focus the Ghostty window, or open the session in the Claude app
+
+### Usage button
+
+Add a "Claude Usage" button to see weekly plan usage for all models and the day it resets. It refreshes every 10 minutes, or when pressed, by running `claude -p /usage`, which uses no tokens. If it says "not updated" or "no reading", check that Claude Code is signed in: run `claude`, then `/login`.
+
+It reads the account in `~/.claude`. For an account in another folder, set `configDir` in the button's settings.
 
 ## Installation
 
@@ -94,7 +100,7 @@ Typical setup: Add 4-8 buttons in a row to see all your Claude windows at a glan
 - Stream Deck disables a plugin that keeps crashing. Run `npm run build`, then quit and reopen Stream Deck.
 - `npm run build` bundles everything into `bin/plugin.js`, so the plugin folder needs no `node_modules`.
 
-### Desktop sessions never show as asking
+### Desktop sessions don't show as asking after Claude's reply ends with a question
 
 - Install the hooks from GhosttyThemePicker's Hooks settings.
 
