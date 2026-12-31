@@ -13,7 +13,7 @@ import { WindowStateManager } from '../services/WindowStateManager';
 import { WorkstreamInfo } from '../services/ThemePickerClient';
 import { DeckItem } from '../services/desktopSessions';
 import { labelImage } from '../services/buttonLabel';
-import { claudeCodeBadge, codexLogo, openAiBadge, openAiLogo, startBadge } from '../services/appLogos';
+import { claudeCodeBadge, claudeLogo, codexLogo, openAiBadge, openAiLogo, startBadge } from '../services/appLogos';
 import { availableApps, openNewSession, placeChoices, StartApp, StartChoice } from '../services/startSession';
 
 // Map of action ID to assigned window index
@@ -56,7 +56,7 @@ const menuItems = new Map<string, MenuItem>();
 // Maps action ID -> keyDown timestamp for long-press detection
 const keyDownTimestamps = new Map<string, number>();
 
-const START_NAMES: Record<StartApp, string> = { claude: 'Claude', chatgpt: 'ChatGPT', codex: 'Codex', ghostty: 'Ghostty' };
+const START_NAMES: Record<StartApp, string> = { claude: 'Claude Code', claudeChat: 'Claude Chat', chatgpt: 'ChatGPT', codex: 'Codex', ghostty: 'Ghostty' };
 const LONG_PRESS_MS = 500;
 const MENU_TIMEOUT_MS = 10000;
 
@@ -380,7 +380,7 @@ export class GhosttyWindowAction extends SingletonAction {
       } else if (item.start === 'cancel') {
         await this.draw(actionInstance, STATE_IMAGES.cancel, '');
       } else {
-        const logo = item.start === 'chatgpt' ? openAiLogo() : item.start === 'codex' ? codexLogo() : null;
+        const logo = item.start === 'claudeChat' ? claudeLogo() : item.start === 'chatgpt' ? openAiLogo() : item.start === 'codex' ? codexLogo() : null;
         const image = item.start === 'ghostty' ? STATE_IMAGES.startGhostty : STATE_IMAGES.start;
         await actionInstance.setImage(labelImage(iconSvg(image), START_NAMES[item.start], startBadge(item.start, logo)));
       }

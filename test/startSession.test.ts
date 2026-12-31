@@ -9,7 +9,7 @@ const place = (buttons: number, sessions: number, pressed: number, apps: Paramet
 
 test('only apps on this Mac are offered', () => {
   const installed = (...paths: string[]) => (path: string) => paths.includes(path);
-  assert.deepEqual(availableApps(true, installed(CLAUDE, CHATGPT)), ['claude', 'chatgpt', 'codex', 'ghostty']);
+  assert.deepEqual(availableApps(true, installed(CLAUDE, CHATGPT)), ['claude', 'claudeChat', 'chatgpt', 'codex', 'ghostty']);
   assert.deepEqual(availableApps(false, installed(CHATGPT)), ['chatgpt', 'codex']);
   assert.deepEqual(availableApps(false, installed()), []);
 });
@@ -37,9 +37,10 @@ test('with too few buttons for every choice, apps come before cancel', () => {
 test("opens each app's new session link", async () => {
   const urls: string[] = [];
   await openNewSession('claude', async url => { urls.push(url); });
+  await openNewSession('claudeChat', async url => { urls.push(url); });
   await openNewSession('chatgpt', async url => { urls.push(url); });
   await openNewSession('codex', async url => { urls.push(url); });
-  assert.deepEqual(urls, ['claude://code/new', 'codex://threads/new?mode=chat', 'codex://threads/new?mode=codex']);
+  assert.deepEqual(urls, ['claude://code/new', 'claude://claude.ai/new?surface=chat', 'codex://threads/new?mode=chat', 'codex://threads/new?mode=codex']);
   await assert.rejects(openNewSession('claude', async () => { throw new Error('no app'); }), /no app/);
 });
 

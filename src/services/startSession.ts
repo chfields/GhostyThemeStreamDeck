@@ -2,19 +2,20 @@ import * as fs from 'node:fs';
 import { openUrl } from './openDesktopSession';
 import { chatGptProjectId, openProject } from './project';
 
-export type StartApp = 'claude' | 'chatgpt' | 'codex' | 'ghostty';
+export type StartApp = 'claude' | 'claudeChat' | 'chatgpt' | 'codex' | 'ghostty';
 export type StartChoice = StartApp | 'cancel';
 
 const LINKS = {
   claude: 'claude://code/new',
+  claudeChat: 'claude://claude.ai/new?surface=chat',
   chatgpt: 'codex://threads/new?mode=chat',
   codex: 'codex://threads/new?mode=codex',
 };
 
-/** The apps on this Mac that a new session can be started in */
+/** What can be started with the apps on this Mac. Claude chats don't get a button afterward; the others do. */
 export function availableApps(ghostty: boolean, installed: (path: string) => boolean = fs.existsSync): StartApp[] {
   const apps: StartApp[] = [];
-  if (installed('/Applications/Claude.app')) apps.push('claude');
+  if (installed('/Applications/Claude.app')) apps.push('claude', 'claudeChat');
   if (installed('/Applications/ChatGPT.app')) apps.push('chatgpt', 'codex');
   if (ghostty) apps.push('ghostty');
   return apps;

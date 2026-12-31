@@ -86,6 +86,7 @@ test('the Codex shape is cut out of its icon: colored parts stay, the background
 test('a choice shows whose session it starts', () => {
   const logo = { white: 'data:image/png;base64,AAA', dark: 'data:image/png;base64,BBB' };
   assert.match(startBadge('claude', null), /class="mascot"/);
+  assert.match(startBadge('claudeChat', logo), /AAA/);
   assert.match(startBadge('codex', logo), /AAA/);
   assert.equal(startBadge('codex', null), ''); // the name is already on the button
   assert.equal(startBadge('ghostty', null), '');

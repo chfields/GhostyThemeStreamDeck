@@ -6782,12 +6782,13 @@ function trimSlash(folder) {
 // src/services/startSession.ts
 var LINKS = {
   claude: "claude://code/new",
+  claudeChat: "claude://claude.ai/new?surface=chat",
   chatgpt: "codex://threads/new?mode=chat",
   codex: "codex://threads/new?mode=codex"
 };
 function availableApps(ghostty, installed = fs7.existsSync) {
   const apps = [];
-  if (installed("/Applications/Claude.app")) apps.push("claude");
+  if (installed("/Applications/Claude.app")) apps.push("claude", "claudeChat");
   if (installed("/Applications/ChatGPT.app")) apps.push("chatgpt", "codex");
   if (ghostty) apps.push("ghostty");
   return apps;
@@ -6841,7 +6842,7 @@ var cachedWorkstreams = [];
 var menuTimeout = null;
 var menuItems = /* @__PURE__ */ new Map();
 var keyDownTimestamps = /* @__PURE__ */ new Map();
-var START_NAMES = { claude: "Claude", chatgpt: "ChatGPT", codex: "Codex", ghostty: "Ghostty" };
+var START_NAMES = { claude: "Claude Code", claudeChat: "Claude Chat", chatgpt: "ChatGPT", codex: "Codex", ghostty: "Ghostty" };
 var LONG_PRESS_MS = 500;
 var MENU_TIMEOUT_MS = 1e4;
 var _GhosttyWindowAction_decorators, _init, _a;
@@ -7092,7 +7093,7 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
       } else if (item.start === "cancel") {
         await this.draw(actionInstance, STATE_IMAGES.cancel, "");
       } else {
-        const logo = item.start === "chatgpt" ? openAiLogo() : item.start === "codex" ? codexLogo() : null;
+        const logo = item.start === "claudeChat" ? claudeLogo() : item.start === "chatgpt" ? openAiLogo() : item.start === "codex" ? codexLogo() : null;
         const image = item.start === "ghostty" ? STATE_IMAGES.startGhostty : STATE_IMAGES.start;
         await actionInstance.setImage(labelImage(iconSvg(image), START_NAMES[item.start], startBadge(item.start, logo)));
       }

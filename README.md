@@ -67,9 +67,11 @@ Add as many as you like; 5 to 10 is typical. The plugin decides which session go
 
 A small mark shows whose session it is: the Claude Code mascot, the OpenAI logo for ChatGPT, or the Codex flower. Within a state, the most recently finished comes first. Press a button to focus the Ghostty window, or open the session in the Claude or ChatGPT app.
 
-**Start a new session** by pressing an empty button, marked with a plus sign. The buttons then show the apps on this Mac to choose from. Press the X, or wait 10 seconds, to go back:
+**Start a new session** by pressing an empty button, marked with a plus sign. The buttons then show what you can start with the apps on this Mac, covering your last sessions if there isn't room. Press the X, or wait 10 seconds, to go back:
 
-<img src="docs/images/start.png" width="500" alt="Five buttons: Claude, ChatGPT, Codex, Ghostty and an X to cancel.">
+<img src="docs/images/start.png" width="600" alt="Six buttons: Claude Code, Claude Chat, ChatGPT, Codex, Ghostty and an X to cancel.">
+
+A Claude chat opens in the app, but doesn't get a button of its own.
 
 Ghostty is offered while GhosttyThemePicker is running, and opens a window with a random theme. Hold an empty button instead to choose one of its workstreams.
 
