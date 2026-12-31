@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openProject, projectImage, summarizeProject } from '../src/services/project';
+import { buildDesktopItems, ClaudeState, DeckItem, DesktopRecord, LiveSession } from '../src/services/desktopSessions';
+
+const item = (id: string, claudeState: ClaudeState, projectFolder?: string): DeckItem =>
+  ({ id, source: 'desktop', title: id, displayName: id, claudeState, workstreamName: null, projectFolder });
+
+test('shows the most urgent state among the project\'s sessions, and how many there are', () => {
+  assert.deepEqual(
+    summarizeProject([item('a', 'working', '/x/app'), item('b', 'asking', '/x/app'), item('c', 'working', '/x/app')], '/x/app'),
+    { state: 'asking', count: 3, askingId: 'b' });
+  assert.deepEqual(
+    summarizeProject([item('a', 'working', '/x/app'), item('b', 'waiting', '/x/app')], '/x/app'),
+    { state: 'waiting', count: 2, askingId: null });
+});
+
+test('sessions of other projects, or that no project started, do not count', () => {
+  assert.deepEqual(
+    summarizeProject([item('a', 'asking', '/x/other'), item('b', 'asking')], '/x/app'),
+    { state: null, count: 0, askingId: null });
+});
+
+test('a trailing slash on the folder does not matter', () => {
+  assert.equal(summarizeProject([item('a', 'working', '/x/app')], '/x/app/').count, 1);
+});
+
+test('sessions carry the folder of the project that started them', () => {
+  const live: LiveSession = {
+    pid: 1, sessionId: 'cli-1', hostSessionId: 'local_1', entrypoint: 'claude-desktop', cwd: '/x/app', status: 'idle', startedAt: 1,
+  };
+  const record: DesktopRecord = { sessionId: 'local_1', cliSessionId: 'cli-1', cwd: '/x/app', isArchived: false, projectFolder: '/x/app' };
+  assert.equal(buildDesktopItems([live], [], [record], 0)[0].projectFolder, '/x/app');
+  const hook = { state: 'asking', sessionId: 'cli-1', timestampMs: 1 };
+  assert.equal(buildDesktopItems([], [hook], [record], 2)[0].projectFolder, '/x/app');
+});
+
+test('opens the project from its web address', async () => {
+  const urls: string[] = [];
+  const open = async (url: string) => { urls.push(url); };
+  await openProject('https://claude.ai/code/project/chan_01AbCdEfGh', open);
+  await openProject('https://claude.ai/code/project/chan_01AbCdEfGh/?thread=cse_123456#x', open);
+  assert.deepEqual(urls, Array(2).fill('claude://code/project/chan_01AbCdEfGh'));
+});
+
+test('any other address is refused and never opened', async () => {
+  const urls: string[] = [];
+  for (const url of [undefined, '', 'chan_01AbCdEfGh', 'https://example.com/code/project/chan_01AbCdEfGh',
+    'file:///code/project/chan_01AbCdEfGh', 'https://claude.ai/code/project/other', 'https://claude.ai/code/chan_01AbCdEfGh']) {
+    await assert.rejects(openProject(url, async u => { urls.push(u); }), /Not a Claude project address/);
+  }
+  assert.deepEqual(urls, []);
+});
+
+const svg = (...args: Parameters<typeof projectImage>) =>
+  decodeURIComponent(projectImage(...args).replace('data:image/svg+xml,', ''));
+
+test('the image shows the name, state and session count', () => {
+  assert.match(svg('My App', { state: 'asking', count: 3, askingId: 'b' }), /data-state="asking"[\s\S]*>My App<[\s\S]*class="folder"[\s\S]*>3<[\s\S]*>asking</);
+});
+
+test('with no sessions the image says so instead of showing a state', () => {
+  assert.match(svg('My App', { state: null, count: 0, askingId: null }), /data-state="none"[\s\S]*>none on this Mac</);
+  assert.doesNotMatch(svg('My App', { state: null, count: 0, askingId: null }), />0</);
+});
+
+test('a long name is shortened and special characters are safe', () => {
+  assert.match(svg('A very long project name', { state: null, count: 0, askingId: null }), />A very lon…</);
+  assert.match(svg('R&D <x>', { state: null, count: 0, askingId: null }), />R&amp;D &lt;x&gt;</);
+});

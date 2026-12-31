@@ -1,0 +1,69 @@
+import streamDeck, { action, Action, KeyDownEvent, SingletonAction, WillAppearEvent, WillDisappearEvent } from '@elgato/streamdeck';
+import { DesktopSessionClient } from '../services/DesktopSessionClient';
+import { openDesktopSession } from '../services/openDesktopSession';
+import { openProject, projectImage, summarizeProject } from '../services/project';
+
+type ProjectSettings = {
+  /** Label on the button */
+  name?: string;
+  /** Folder the project works in on this Mac */
+  folder?: string;
+  /** The project's claude.ai address */
+  url?: string;
+};
+
+const POLL_MS = 1000;
+
+/** Shows what a Claude Project's sessions on this Mac are doing, and opens the one asking, or the project */
+@action({ UUID: 'com.chfields.ghostty-claude.project' })
+export class ProjectAction extends SingletonAction<ProjectSettings> {
+  private readonly sessions = new DesktopSessionClient();
+  private buttons = new Map<string, { button: Action; settings: ProjectSettings; shown: string }>();
+  private timer: NodeJS.Timeout | null = null;
+  private polling = false;
+
+  override async onWillAppear(ev: WillAppearEvent<ProjectSettings>): Promise<void> {
+    this.buttons.set(ev.action.id, { button: ev.action, settings: ev.payload.settings, shown: '' });
+    this.timer ??= setInterval(() => void this.poll(), POLL_MS);
+    await this.poll();
+  }
+
+  override onWillDisappear(ev: WillDisappearEvent<ProjectSettings>): void {
+    this.buttons.delete(ev.action.id);
+    if (this.buttons.size === 0 && this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  override async onKeyDown(ev: KeyDownEvent<ProjectSettings>): Promise<void> {
+    const { folder, url } = ev.payload.settings;
+    try {
+      const { askingId } = summarizeProject(await this.sessions.getSessions(), folder ?? '');
+      await (askingId ? openDesktopSession(askingId) : openProject(url));
+    } catch (err) {
+      streamDeck.logger.warn(`Could not open the project: ${err}`);
+      await ev.action.showAlert();
+    }
+  }
+
+  private async poll(): Promise<void> {
+    if (this.polling) return;
+    this.polling = true;
+    try {
+      const items = await this.sessions.getSessions();
+      for (const entry of this.buttons.values()) {
+        const { name, folder } = entry.settings;
+        const image = projectImage(name || 'Project', summarizeProject(items, folder ?? ''));
+        if (image !== entry.shown) {
+          entry.shown = image;
+          await entry.button.setImage(image);
+        }
+      }
+    } catch (err) {
+      streamDeck.logger.warn(`Could not update project buttons: ${err}`);
+    } finally {
+      this.polling = false;
+    }
+  }
+}

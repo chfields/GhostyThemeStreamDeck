@@ -10,6 +10,8 @@ export interface DeckItem {
   displayName: string;
   claudeState: ClaudeState;
   workstreamName: string | null;
+  /** Folder of the Claude Project that started this session, if one did */
+  projectFolder?: string;
 }
 
 /** A running Claude Code process (~/.claude/sessions) */
@@ -41,6 +43,8 @@ export interface DesktopRecord {
   title?: string;
   cwd: string;
   isArchived: boolean;
+  /** Set when a Claude Project started this session on this Mac */
+  projectFolder?: string;
 }
 
 /** How long a session that stopped on a question stays on the deck */
@@ -85,7 +89,7 @@ export function buildDesktopItems(
     const record = recordById.get(id);
     if (!record?.isArchived) {
       items.push(toItem(id, record?.title || session.name || path.basename(session.cwd),
-        resolveState(session.status, hookBySession.get(session.sessionId))));
+        resolveState(session.status, hookBySession.get(session.sessionId)), record?.projectFolder));
     }
   }
 
@@ -94,14 +98,17 @@ export function buildDesktopItems(
     const hook = record.cliSessionId ? hookBySession.get(record.cliSessionId) : undefined;
     if (hook && stoppedAsking(hook) && nowMs - hook.timestampMs < STOPPED_ASKING_MS
       && !record.isArchived && !liveDesktop.has(record.sessionId) && !runningAnywhere.has(hook.sessionId)) {
-      items.push(toItem(record.sessionId, record.title || path.basename(record.cwd), 'asking'));
+      items.push(toItem(record.sessionId, record.title || path.basename(record.cwd), 'asking', record.projectFolder));
     }
   }
   return items;
 }
 
-function toItem(id: string, title: string, claudeState: ClaudeState): DeckItem {
-  return { id, source: 'desktop', title, displayName: title, claudeState, workstreamName: null };
+function toItem(id: string, title: string, claudeState: ClaudeState, projectFolder?: string): DeckItem {
+  return {
+    id, source: 'desktop', title, displayName: title, claudeState, workstreamName: null,
+    ...(projectFolder && { projectFolder }),
+  };
 }
 
 function newestBy<T>(list: T[], key: (item: T) => string, time: (item: T) => number): Map<string, T> {

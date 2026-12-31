@@ -5,7 +5,7 @@ import { openDesktopSession } from './openDesktopSession';
 
 // Priority order for sorting windows (higher = more important = shown first)
 // Matches GhosttyThemePicker's ClaudeState enum order
-const STATE_PRIORITY: Record<ClaudeState, number> = {
+export const STATE_PRIORITY: Record<ClaudeState, number> = {
   asking: 5,     // Claude asked a question - highest priority
   waiting: 4,    // At prompt, ready for input
   running: 3,    // Claude detected but state unknown

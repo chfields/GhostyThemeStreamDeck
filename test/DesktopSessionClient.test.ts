@@ -85,3 +85,21 @@ test('an edited title shows on the next read', async (t) => {
   fs.utimesSync(file, 1_900_000_000, 1_900_000_000);
   assert.deepEqual(await summary(client), ['New title: waiting']);
 });
+
+test('only sessions a project started carry its folder', async (t) => {
+  const h = makeHome(t);
+  h.session('idle');
+  const spawned = (remoteControlSpawn: unknown) => {
+    const file = h.write(`${RECORDS}/local_1.json`, {
+      sessionId: 'local_1', cliSessionId: 'cli-1', title: 'T', cwd: '/x/app', isArchived: false, remoteControlSpawn,
+    });
+    return file;
+  };
+  const folder = async () => (await new DesktopSessionClient(h.home, alive).getSessions(NOW))[0].projectFolder;
+  spawned({ folder: '/x/app', projectThreadChild: true });
+  assert.equal(await folder(), '/x/app');
+  spawned({ folder: '/x/app', projectThreadChild: false });
+  assert.equal(await folder(), undefined);
+  spawned('unexpected');
+  assert.equal(await folder(), undefined);
+});

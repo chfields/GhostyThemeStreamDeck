@@ -50,6 +50,19 @@ Add a "Claude Usage" button to see weekly plan usage for all models and the day 
 
 It reads the account in `~/.claude`. There is no settings screen for this yet: to use an account in another folder, quit Stream Deck and set `configDir` in the button's `Settings` in its profile file.
 
+### Project button
+
+A "Claude Project" button shows a Claude Project (beta) by the sessions it has started on this Mac: the most urgent state, and how many there are. Press it to open the session that is asking you something, or the project if none is.
+
+- Threads that run only in the cloud are not counted. Claude has no documented way for a local program to read them.
+- Sessions are matched by folder, so two projects using the same folder are counted together.
+
+There is no settings screen for this yet. Quit Stream Deck and set these in the button's `Settings` in its profile file:
+
+- `name`: the label
+- `folder`: the full path of the folder the project works in
+- `url`: the project's address on claude.ai
+
 ## Installation
 
 ### Prerequisites
@@ -121,7 +134,7 @@ Typical setup: Add 4-8 buttons in a row to see all your Claude windows at a glan
 
 ## Not covered
 
-Claude Projects (beta) and other cloud sessions have no button. They run on claude.ai, and the plugin only reads sessions on this Mac.
+Cloud sessions, including a project's cloud threads. They run on claude.ai, and the plugin only reads sessions on this Mac.
 
 ## API Reference
 
