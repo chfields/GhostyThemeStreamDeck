@@ -26,11 +26,11 @@
       const match = projects.findIndex(p => p.url === settings.url && p.folder === (settings.folder || ''));
       if (detected && match < 0 && (settings.url || settings.folder)) enteringOther = true;
       const selected = enteringOther ? OTHER : match >= 0 ? String(match) : '';
-      const repeated = name => projects.filter(p => p.name === name).length > 1;
+      const repeated = name => projects.filter(p => p.name === name && !CHATGPT.test(p.url)).length > 1;
       fillSelect(el('project'), [
         ...(selected === '' ? [['', detected ? 'Choose a project…' : 'Looking for projects…']] : []),
         ...projects.map((p, i) => [String(i), CHATGPT.test(p.url) ? `${p.name} (ChatGPT)`
-          : repeated(p.name) ? `${p.name} (${p.folder})` : p.name]),
+          : `${p.name} (Claude${repeated(p.name) ? `, ${p.folder}` : ''})`]),
         [OTHER, 'Another project…'],
       ], selected);
       el('empty').hidden = !detected || projects.length > 0;
