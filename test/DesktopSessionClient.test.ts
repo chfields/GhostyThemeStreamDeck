@@ -1,0 +1,83 @@
+import test, { TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { DesktopSessionClient } from '../src/services/DesktopSessionClient';
+
+const NOW = 1_800_000_000_000;
+const RECORDS = 'Library/Application Support/Claude/claude-code-sessions/account/org';
+
+function makeHome(t: TestContext) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'deck-home-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const write = (file: string, content: unknown) => {
+    const full = path.join(home, file);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, typeof content === 'string' ? content : JSON.stringify(content));
+    return full;
+  };
+  const session = (status: string) => write('.claude/sessions/10.json', {
+    pid: 10, sessionId: 'cli-1', hostSessionId: 'local_1', entrypoint: 'claude-desktop',
+    cwd: '/x/my-app', status, startedAt: 1,
+  });
+  const record = (title: string) => write(`${RECORDS}/local_1.json`, {
+    sessionId: 'local_1', cliSessionId: 'cli-1', title, cwd: '/x/my-app', isArchived: false,
+  });
+  const hook = (state: string, timestamp: number, transcript = '') => write('.claude-states/state-pid-10.json', {
+    state, session_id: 'cli-1', timestamp, transcript_path: transcript,
+  });
+  return { home, write, session, record, hook };
+}
+const alive = () => true;
+const summary = async (c: DesktopSessionClient) =>
+  (await c.getSessions(NOW)).map(i => `${i.displayName}: ${i.claudeState}`);
+
+test('reads a session from the three folders', async (t) => {
+  const h = makeHome(t);
+  h.session('idle'); h.record('My session'); h.hook('asking', 1_799_999_000);
+  assert.deepEqual(await summary(new DesktopSessionClient(h.home, alive)), ['My session: asking']);
+});
+
+test('a transcript written after the question means Claude is working again', async (t) => {
+  const h = makeHome(t);
+  const transcript = h.write('t.jsonl', 'x');
+  h.session('busy'); h.record('My session'); h.hook('asking', 1_799_999_000, transcript);
+  const client = new DesktopSessionClient(h.home, alive);
+  fs.utimesSync(transcript, 1_799_999_000, 1_799_999_000);
+  assert.deepEqual(await summary(client), ['My session: asking']);
+  fs.utimesSync(transcript, 1_799_999_005, 1_799_999_005);
+  assert.deepEqual(await summary(client), ['My session: working']);
+});
+
+test('half-written and wrongly shaped files are skipped, the rest still load', async (t) => {
+  const h = makeHome(t);
+  h.session('idle'); h.record('My session'); h.hook('asking', 1_799_999_000);
+  for (const bad of ['{"pid": 1', 'null', '[]', '{}']) {
+    const n = Buffer.from(bad).toString('hex');
+    h.write(`.claude/sessions/${n}.json`, bad);
+    h.write(`.claude-states/${n}.json`, bad);
+    h.write(`${RECORDS}/local_${n}.json`, bad);
+  }
+  assert.deepEqual(await summary(new DesktopSessionClient(h.home, alive)), ['My session: asking']);
+});
+
+test('missing folders give no sessions', async (t) => {
+  assert.deepEqual(await summary(new DesktopSessionClient(makeHome(t).home, alive)), []);
+});
+
+test('a session whose process has died is ignored', async (t) => {
+  const h = makeHome(t);
+  h.session('idle'); h.record('My session');
+  assert.deepEqual(await summary(new DesktopSessionClient(h.home, () => false)), []);
+});
+
+test('an edited title shows on the next read', async (t) => {
+  const h = makeHome(t);
+  h.session('idle'); h.record('Old');
+  const client = new DesktopSessionClient(h.home, alive);
+  assert.deepEqual(await summary(client), ['Old: waiting']);
+  const file = h.record('New title');
+  fs.utimesSync(file, 1_900_000_000, 1_900_000_000);
+  assert.deepEqual(await summary(client), ['New title: waiting']);
+});
