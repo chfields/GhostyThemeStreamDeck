@@ -5,7 +5,7 @@
   "CodePath": "bin/plugin.js",
   "Description": "See what your Claude, ChatGPT and Codex sessions are doing, and press to switch to one.",
   "Name": "Session Access",
-  "Version": "1.5.2",
+  "Version": "1.5.3",
   "Category": "Session Access",
   "CategoryIcon": "icons/category",
   "Icon": "icons/plugin",
