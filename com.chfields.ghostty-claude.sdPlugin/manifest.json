@@ -5,7 +5,7 @@
   "CodePath": "bin/plugin.js",
   "Description": "See what your Claude, ChatGPT and Codex sessions are doing, and press to switch to one.",
   "Name": "Session Access",
-  "Version": "1.6.0",
+  "Version": "1.7.0",
   "Category": "Session Access",
   "CategoryIcon": "icons/category",
   "Icon": "icons/plugin",
@@ -63,7 +63,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Shows the weekly Codex limit of your ChatGPT plan. Press to refresh.",
+      "Tooltip": "Shows the weekly Codex limit of your ChatGPT plan. Press to refresh it and open your usage page.",
       "UUID": "com.chfields.ghostty-claude.openai-usage",
       "SupportedInMultiActions": false,
       "VisibleInActionsList": true,
@@ -78,9 +78,24 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Shows what a Claude or ChatGPT project's sessions are doing. Press to open the one asking, the Claude project, or the latest ChatGPT chat.",
+      "Tooltip": "Shows what a Claude or ChatGPT project's sessions are doing. Press to open the one asking, the Claude project, or the latest ChatGPT chat. Hold to start a session in the project.",
       "UUID": "com.chfields.ghostty-claude.project",
       "PropertyInspectorPath": "ui/project.html",
+      "SupportedInMultiActions": false,
+      "VisibleInActionsList": true,
+      "Controllers": ["Keypad"]
+    },
+    {
+      "Icon": "images/action",
+      "Name": "Skydive",
+      "States": [
+        {
+          "Image": "images/skydive",
+          "ShowTitle": false
+        }
+      ],
+      "Tooltip": "Opens OpenAI's Skydive and turns its microphone on and off. Hold to stop it.",
+      "UUID": "com.chfields.ghostty-claude.skydive",
       "SupportedInMultiActions": false,
       "VisibleInActionsList": true,
       "Controllers": ["Keypad"]

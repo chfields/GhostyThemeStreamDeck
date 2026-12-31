@@ -5,6 +5,7 @@ A Stream Deck plugin for Mac that shows what your Claude, ChatGPT and Codex sess
 - **Sessions:** each one gets a button. The color tells you whether it needs you, has finished or is still working, and pressing it takes you there. Press an empty one to start a new session.
 - **Projects:** a Claude or ChatGPT project gets one button for all its sessions, showing the most urgent state and how many there are.
 - **Usage:** see your Claude and Codex limits, and when they reset.
+- **Skydive:** open OpenAI's Skydive, and turn its microphone on and off.
 
 <img src="docs/images/deck.png" width="620" alt="A Stream Deck with ten session buttons colored by state: two red ones asking, three amber ones finished, four blue ones working and a gray terminal window. Below them are Claude and OpenAI usage, and two project folders.">
 
@@ -96,6 +97,12 @@ A new button picks a project that isn't on another button on the page. Select th
 Shows weekly plan usage for all models and the day it resets. It refreshes every 10 minutes, or when pressed, by running `claude -p /usage`, which uses no tokens. Pressing it also opens the usage page in the Claude app. It needs [Claude Code](https://code.claude.com/docs) installed.
 
 It reads the account in `~/.claude`. Select the key to choose another account, if you keep one in a `~/.claude-…` folder with `CLAUDE_CONFIG_DIR`.
+
+### Skydive
+
+Controls [Skydive](https://openai.com/index/meet-skydive/), the ChatGPT app's mode for working on your Mac by voice, if you have it. Press to open it, then to turn its microphone on and off. Hold to stop it. The key is red while Skydive is listening, and can be a few seconds behind. Listening counts toward your ChatGPT limits, even when nobody is speaking.
+
+It works by reading and pressing Skydive's own buttons, so allow **Stream Deck** in System Settings > Privacy & Security > Accessibility, and let it control System Events when asked. Until then it only opens Skydive. A Skydive update, or Skydive in a language other than English, could stop it working.
 
 ### OpenAI Usage
 

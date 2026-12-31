@@ -1,0 +1,10 @@
+<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg">
+<rect width="144" height="144" rx="16" fill="#1F2937"/>
+<text x="72" y="32" font-family="Helvetica, Arial" font-size="22" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Skydive</text>
+<g fill="none" stroke="#6B7280" stroke-width="5" stroke-linecap="round">
+<rect x="61" y="46" width="22" height="36" rx="11" fill="#6B7280"/>
+<path d="M50 70a22 22 0 0 0 44 0M72 92v12M60 105h24"/>
+<path d="M46 48l52 56" stroke="#1F2937" stroke-width="13"/><path class="slash" d="M46 48l52 56"/>
+</g>
+<text x="72" y="131" font-family="Helvetica, Arial" font-size="17" font-weight="bold" fill="#FFFFFF" text-anchor="middle">press to open</text>
+</svg>
