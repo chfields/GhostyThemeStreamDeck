@@ -5743,7 +5743,8 @@ function buildDesktopItems(live, hooks, records, nowMs) {
       items.push(toItem(
         id,
         record?.title || session.name || path3.basename(session.cwd),
-        resolveState(session.status, hookBySession.get(session.sessionId))
+        resolveState(session.status, hookBySession.get(session.sessionId)),
+        record?.projectFolder
       ));
     }
   }
@@ -5751,13 +5752,21 @@ function buildDesktopItems(live, hooks, records, nowMs) {
   for (const record of records) {
     const hook = record.cliSessionId ? hookBySession.get(record.cliSessionId) : void 0;
     if (hook && stoppedAsking(hook) && nowMs - hook.timestampMs < STOPPED_ASKING_MS && !record.isArchived && !liveDesktop.has(record.sessionId) && !runningAnywhere.has(hook.sessionId)) {
-      items.push(toItem(record.sessionId, record.title || path3.basename(record.cwd), "asking"));
+      items.push(toItem(record.sessionId, record.title || path3.basename(record.cwd), "asking", record.projectFolder));
     }
   }
   return items;
 }
-function toItem(id, title, claudeState) {
-  return { id, source: "desktop", title, displayName: title, claudeState, workstreamName: null };
+function toItem(id, title, claudeState, projectFolder) {
+  return {
+    id,
+    source: "desktop",
+    title,
+    displayName: title,
+    claudeState,
+    workstreamName: null,
+    ...projectFolder && { projectFolder }
+  };
 }
 function newestBy(list, key, time) {
   const newest = /* @__PURE__ */ new Map();
@@ -5835,12 +5844,14 @@ var DesktopSessionClient = class {
 function toRecord(json) {
   const sessionId = text(json?.sessionId);
   if (!json || !sessionId) return null;
+  const spawn = json.remoteControlSpawn;
   return {
     sessionId,
     cliSessionId: text(json.cliSessionId),
     title: text(json.title),
     cwd: text(json.cwd) ?? "",
-    isArchived: json.isArchived === true
+    isArchived: json.isArchived === true,
+    projectFolder: spawn?.projectThreadChild === true ? text(spawn.folder) : void 0
   };
 }
 function text(value) {
@@ -5885,7 +5896,8 @@ function pidIsAlive(pid) {
 var import_node_child_process = require("node:child_process");
 var import_node_util = require("node:util");
 var DESKTOP_ID = /^local_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-async function openDesktopSession(id, open = (url) => (0, import_node_util.promisify)(import_node_child_process.execFile)("/usr/bin/open", [url])) {
+var openUrl = (url) => (0, import_node_util.promisify)(import_node_child_process.execFile)("/usr/bin/open", [url]);
+async function openDesktopSession(id, open = openUrl) {
   if (!DESKTOP_ID.test(id)) {
     throw new Error(`Not a desktop session id: ${id}`);
   }
@@ -6446,6 +6458,110 @@ _init = __decoratorStart(_a);
 GhosttyWindowAction = __decorateElement(_init, 0, "GhosttyWindowAction", _GhosttyWindowAction_decorators, GhosttyWindowAction);
 __runInitializers(_init, 1, GhosttyWindowAction);
 
+// src/services/project.ts
+function summarizeProject(items, folder) {
+  const wanted = trimSlash(folder);
+  const sessions = items.filter((item) => item.projectFolder !== void 0 && trimSlash(item.projectFolder) === wanted).sort((a, b) => STATE_PRIORITY[b.claudeState] - STATE_PRIORITY[a.claudeState] || a.id.localeCompare(b.id));
+  const top = sessions[0];
+  return {
+    state: top?.claudeState ?? null,
+    count: sessions.length,
+    askingId: top?.claudeState === "asking" ? top.id : null
+  };
+}
+async function openProject(address, open = openUrl) {
+  const id = address?.match(/^https:\/\/claude\.ai\/code\/project\/(chan_\w{6,120})(?:[/?#]|$)/)?.[1];
+  if (!id) {
+    throw new Error("Not a Claude project address");
+  }
+  await open(`claude://code/project/${id}`);
+}
+var COLOURS = {
+  asking: "#EF4444",
+  waiting: "#F59E0B",
+  running: "#10B981",
+  working: "#3B82F6",
+  notRunning: "#6B7280",
+  none: "#6B7280"
+};
+var MAX_NAME = 11;
+function projectImage(name, { state, count }) {
+  const label = name.length > MAX_NAME ? `${name.slice(0, MAX_NAME - 1)}\u2026` : name;
+  const text2 = (y, size, content, fill = "#FFFFFF") => `<text x="72" y="${y}" font-family="Helvetica, Arial" font-size="${size}" font-weight="bold" fill="${fill}" text-anchor="middle">${escapeXml(content)}</text>`;
+  const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-state="${state ?? "none"}">
+<rect width="144" height="144" rx="16" fill="#1F2937"/>
+${text2(32, 22, label)}
+<path class="folder" d="M34 52a6 6 0 0 1 6-6h20l8 9h36a6 6 0 0 1 6 6v41a6 6 0 0 1-6 6H40a6 6 0 0 1-6-6z" fill="${COLOURS[state ?? "none"]}"/>
+${count > 0 ? text2(95, 34, String(count)) : ""}
+${state ? text2(132, 20, state) : text2(131, 15, "none on this Mac", "#D1D5DB")}
+</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+function trimSlash(folder) {
+  return folder.replace(/\/+$/, "");
+}
+function escapeXml(value) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// src/actions/ProjectAction.ts
+var POLL_MS = 1e3;
+var _ProjectAction_decorators, _init2, _a2;
+_ProjectAction_decorators = [action({ UUID: "com.chfields.ghostty-claude.project" })];
+var ProjectAction = class extends (_a2 = SingletonAction) {
+  constructor() {
+    super(...arguments);
+    this.sessions = new DesktopSessionClient();
+    this.buttons = /* @__PURE__ */ new Map();
+    this.timer = null;
+    this.polling = false;
+  }
+  async onWillAppear(ev) {
+    this.buttons.set(ev.action.id, { button: ev.action, settings: ev.payload.settings, shown: "" });
+    this.timer ??= setInterval(() => void this.poll(), POLL_MS);
+    await this.poll();
+  }
+  onWillDisappear(ev) {
+    this.buttons.delete(ev.action.id);
+    if (this.buttons.size === 0 && this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+  async onKeyDown(ev) {
+    const { folder, url } = ev.payload.settings;
+    try {
+      const { askingId } = summarizeProject(await this.sessions.getSessions(), folder ?? "");
+      await (askingId ? openDesktopSession(askingId) : openProject(url));
+    } catch (err) {
+      streamDeck.logger.warn(`Could not open the project: ${err}`);
+      await ev.action.showAlert();
+    }
+  }
+  async poll() {
+    if (this.polling) return;
+    this.polling = true;
+    try {
+      const items = await this.sessions.getSessions();
+      for (const entry of this.buttons.values()) {
+        const { name, folder } = entry.settings;
+        const image = projectImage(name || "Project", summarizeProject(items, folder ?? ""));
+        if (image !== entry.shown) {
+          entry.shown = image;
+          await entry.button.setImage(image);
+        }
+      }
+    } catch (err) {
+      streamDeck.logger.warn(`Could not update project buttons: ${err}`);
+    } finally {
+      this.polling = false;
+    }
+  }
+};
+_init2 = __decoratorStart(_a2);
+ProjectAction = __decorateElement(_init2, 0, "ProjectAction", _ProjectAction_decorators, ProjectAction);
+__runInitializers(_init2, 1, ProjectAction);
+
 // src/services/planUsage.ts
 var import_node_child_process2 = require("node:child_process");
 var fs4 = __toESM(require("node:fs"));
@@ -6475,7 +6591,7 @@ async function runClaude(args, env) {
   running.child.stdin?.end();
   return (await running).stdout;
 }
-var COLOURS = { ok: "#22C55E", high: "#F59E0B", full: "#EF4444", old: "#6B7280" };
+var COLOURS2 = { ok: "#22C55E", high: "#F59E0B", full: "#EF4444", old: "#6B7280" };
 function usageImage(usage, old = false) {
   const percent = usage?.percent ?? 0;
   const level = old || !usage ? "old" : percent >= 90 ? "full" : percent >= 70 ? "high" : "ok";
@@ -6486,7 +6602,7 @@ function usageImage(usage, old = false) {
 ${text2(32, 20, "#D1D5DB", "Weekly")}
 ${text2(82, 46, "#FFFFFF", usage ? `${percent}%` : "--")}
 <rect x="16" y="96" width="112" height="12" rx="6" fill="#374151"/>
-<rect x="16" y="96" width="${112 * Math.min(percent, 100) / 100}" height="12" rx="6" fill="${COLOURS[level]}"/>
+<rect x="16" y="96" width="${112 * Math.min(percent, 100) / 100}" height="12" rx="6" fill="${COLOURS2[level]}"/>
 ${text2(130, 17, "#D1D5DB", footer)}
 </svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
@@ -6494,9 +6610,9 @@ ${text2(130, 17, "#D1D5DB", footer)}
 
 // src/actions/UsageAction.ts
 var REFRESH_MS = 10 * 60 * 1e3;
-var _UsageAction_decorators, _init2, _a2;
+var _UsageAction_decorators, _init3, _a3;
 _UsageAction_decorators = [action({ UUID: "com.chfields.ghostty-claude.usage" })];
-var UsageAction = class extends (_a2 = SingletonAction) {
+var UsageAction = class extends (_a3 = SingletonAction) {
   constructor() {
     super(...arguments);
     this.buttons = /* @__PURE__ */ new Map();
@@ -6529,14 +6645,15 @@ var UsageAction = class extends (_a2 = SingletonAction) {
     }
   }
 };
-_init2 = __decoratorStart(_a2);
-UsageAction = __decorateElement(_init2, 0, "UsageAction", _UsageAction_decorators, UsageAction);
-__runInitializers(_init2, 1, UsageAction);
+_init3 = __decoratorStart(_a3);
+UsageAction = __decorateElement(_init3, 0, "UsageAction", _UsageAction_decorators, UsageAction);
+__runInitializers(_init3, 1, UsageAction);
 
 // src/plugin.ts
 streamDeck.logger.setLevel(LogLevel.DEBUG);
 streamDeck.actions.registerAction(new GhosttyWindowAction());
 streamDeck.actions.registerAction(new UsageAction());
+streamDeck.actions.registerAction(new ProjectAction());
 streamDeck.connect();
 /*! Bundled license information:
 

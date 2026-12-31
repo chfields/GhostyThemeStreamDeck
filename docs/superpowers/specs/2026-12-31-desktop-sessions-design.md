@@ -9,7 +9,7 @@ the way Ghostty sessions do: a button each, showing the same states, and a press
 opens the session. Today the plugin shows Ghostty windows only.
 
 "Projects" was first read as the folders sessions work in. The user meant Claude
-Projects (beta), which run in the cloud. They are not covered here.
+Projects (beta); see the project button below.
 
 ## Approaches
 
@@ -86,11 +86,19 @@ turns amber at 70% and red at 90%. It runs `claude -p /usage`, which uses no tok
 press. If a refresh fails, the last reading stays, marked as not updated. The button's `configDir` setting
 picks the account folder.
 
+## Added later: project button
+
+A third action, "Claude Project", shows a folder coloured by the most urgent state among the sessions a
+Claude Project started on this Mac, with how many there are. A press opens the session that is asking, or
+else the project. The app marks these sessions with `remoteControlSpawn.projectThreadChild` and a folder, but
+not which project, so they are matched by folder. Cloud threads are left out: there is no documented way for
+a local program to read them.
+
 ## Not included
 
 - Changes to GhosttyThemePicker, its sidebar or the hooks.
 - Starting new desktop sessions from the deck.
-- Cloud sessions, or one button that sums up a whole project.
+- Cloud sessions, including a project's cloud threads.
 
 ## Done when
 

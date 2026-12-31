@@ -83,12 +83,14 @@ export class DesktopSessionClient {
 function toRecord(json: Json | null): DesktopRecord | null {
   const sessionId = text(json?.sessionId);
   if (!json || !sessionId) return null;
+  const spawn = json.remoteControlSpawn as Json | null | undefined;
   return {
     sessionId,
     cliSessionId: text(json.cliSessionId),
     title: text(json.title),
     cwd: text(json.cwd) ?? '',
     isArchived: json.isArchived === true,
+    projectFolder: spawn?.projectThreadChild === true ? text(spawn.folder) : undefined,
   };
 }
 
