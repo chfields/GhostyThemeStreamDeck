@@ -53,12 +53,12 @@ Add as many as you like; 5 to 10 is typical. The plugin decides which session go
 | Working | Blue | It is working |
 | Not running | Gray | A Ghostty window without Claude |
 
-The Claude or OpenAI logo shows whose session it is. Within a state, the most recently finished comes first. Press a button to focus the Ghostty window, or open the session in the Claude or ChatGPT app.
+A small mark shows whose session it is: the Claude Code mascot, the OpenAI logo for ChatGPT, or the Codex flower. Within a state, the most recently finished comes first. Press a button to focus the Ghostty window, or open the session in the Claude or ChatGPT app.
 
 How long a session keeps its button:
 
 - **Claude desktop sessions:** while running. One that stops while asking you something stays for up to 24 hours. Archived sessions are never shown.
-- **ChatGPT chats and Codex threads:** while working or asking, and for an hour after finishing. Threads are also labeled "Codex".
+- **ChatGPT chats and Codex threads:** while working or asking, and for an hour after finishing.
 
 ### Project
 
@@ -104,7 +104,7 @@ These files are internal to the apps, so an update could change them. If that ha
 | `~/.codex/.codex-global-state.sqlite` | When each ChatGPT chat started its latest answer, and the list of projects |
 | `~/.codex/state_5.sqlite` and the logs it points to | Whether a busy Codex thread has an open request |
 
-Logos are read from the installed Claude and ChatGPT apps, not included in this plugin.
+The Claude, OpenAI and Codex logos are read from the installed apps, not included in this plugin.
 
 Ghostty windows come from GhosttyThemePicker's local API on port 49876: `GET /api/windows` lists them, and `POST /api/windows/:id/focus` focuses one.
 
