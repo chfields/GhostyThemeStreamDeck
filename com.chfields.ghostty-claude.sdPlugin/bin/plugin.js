@@ -4825,8 +4825,8 @@ var DeviceClient = class {
   }
 };
 var __isDebugMode = void 0;
-function get(path7, source) {
-  const props = path7.split(".");
+function get(path8, source) {
+  const props = path8.split(".");
   return props.reduce((obj, prop) => obj && obj[prop], source);
 }
 function isDebugMode() {
@@ -5186,11 +5186,11 @@ function getManifest() {
   return manifest ??= readManifest();
 }
 function readManifest() {
-  const path7 = (0, import_node_path.join)(process.cwd(), "manifest.json");
-  if (!(0, import_node_fs.existsSync)(path7)) {
+  const path8 = (0, import_node_path.join)(process.cwd(), "manifest.json");
+  if (!(0, import_node_fs.existsSync)(path8)) {
     throw new Error("Failed to read manifest.json as the file does not exist.");
   }
-  return JSON.parse((0, import_node_fs.readFileSync)(path7, {
+  return JSON.parse((0, import_node_fs.readFileSync)(path8, {
     encoding: "utf-8",
     flag: "r"
   }).toString());
@@ -5559,6 +5559,10 @@ var SingletonAction = class {
 };
 var streamDeck = new StreamDeck();
 
+// src/actions/GhosttyWindowAction.ts
+var fs4 = __toESM(require("node:fs"));
+var path5 = __toESM(require("node:path"));
+
 // src/services/ThemePickerClient.ts
 var fs2 = __toESM(require("fs"));
 var path2 = __toESM(require("path"));
@@ -5602,7 +5606,7 @@ var ThemePickerClient = class {
   /**
    * Make an HTTP request to the API
    */
-  request(method, path7) {
+  request(method, path8) {
     return new Promise(async (resolve2, reject) => {
       const port = await this.getPort();
       if (!port) {
@@ -5612,7 +5616,7 @@ var ThemePickerClient = class {
       const options = {
         hostname: "localhost",
         port,
-        path: path7,
+        path: path8,
         method,
         headers: {
           "Content-Type": "application/json"
@@ -6095,6 +6099,38 @@ var WindowStateManager = class {
   }
 };
 
+// src/services/svgText.ts
+function svgText(y, size, content, fill = "#FFFFFF", x = 72) {
+  return `<text x="${x}" y="${y}" font-family="Helvetica, Arial" font-size="${size}" font-weight="bold" fill="${fill}" text-anchor="middle">${escapeXml(content)}</text>`;
+}
+function escapeXml(value) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// src/services/buttonLabel.ts
+var MAX_LINE = 11;
+function splitTitle(title) {
+  const letters = [...title].filter((letter) => !/^[\p{Cc}\p{Cs}]$/u.test(letter));
+  if (letters.length <= MAX_LINE) return letters.length > 0 ? [letters.join("")] : [];
+  const middle = Math.floor(letters.length / 2);
+  const breaks = letters.map((letter, index) => ({ letter, index })).filter(({ letter, index }) => (letter === " " || letter === "-") && index > 0 && index < letters.length - 1).sort((a, b) => Math.abs(a.index - middle) - Math.abs(b.index - middle));
+  const end = breaks[0] ? breaks[0].index + 1 : middle;
+  return [letters.slice(0, end), letters.slice(end)].map((line) => {
+    const text2 = line.join("").trim();
+    const trimmed = [...text2];
+    return trimmed.length > MAX_LINE ? `${trimmed.slice(0, MAX_LINE - 1).join("")}\u2026` : text2;
+  });
+}
+function labelImage(svg, title) {
+  const label = splitTitle(title).map((line, index) => {
+    const y = 32 + index * 26;
+    return `${svgText(y + 1.5, 22, line, "#1F2937", 73.5)}
+${svgText(y, 22, line)}`;
+  }).join("\n");
+  return `data:image/svg+xml,${encodeURIComponent(label ? svg.replace(/<\/svg>\s*$/, `${label}
+</svg>`) : svg)}`;
+}
+
 // src/actions/GhosttyWindowAction.ts
 var buttonAssignments = /* @__PURE__ */ new Map();
 var activeActions = /* @__PURE__ */ new Map();
@@ -6149,6 +6185,7 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
     }
     usedIndices.add(buttonIndex);
     buttonAssignments.set(actionId, buttonIndex);
+    await actionInstance.setTitle("");
     const windows = stateManager.getWindows();
     await this.updateButton(actionInstance, buttonIndex, windows);
   }
@@ -6191,7 +6228,7 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
       try {
         await stateManager.focusWindow(window.id);
         lastRenderedState.delete(actionId);
-        await actionInstance.setTitle("...");
+        await this.draw(actionInstance, this.stateImage(window), "...");
         setTimeout(async () => {
           if (stateManager) {
             await this.updateButton(actionInstance, buttonIndex, stateManager.getWindows());
@@ -6229,7 +6266,7 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
       } else if (assignment) {
         try {
           lastRenderedState.delete(actionId);
-          await actionInstance.setTitle("...");
+          await this.draw(actionInstance, STATE_IMAGES.workstream, "...");
           await stateManager.launchWorkstream(assignment.id);
         } catch (err) {
           console.error("Failed to launch workstream:", err);
@@ -6254,7 +6291,7 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
     } else {
       try {
         lastRenderedState.delete(actionId);
-        await actionInstance.setTitle("...");
+        await this.draw(actionInstance, STATE_IMAGES.launchRandom, "");
         await stateManager.launchRandom();
         setTimeout(async () => {
           if (stateManager) {
@@ -6341,12 +6378,9 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
     for (const [actionId, actionInstance] of activeActions) {
       const assignment = workstreamAssignments.get(actionId);
       if (assignment === "search") {
-        await actionInstance.setTitle("Search");
-        await actionInstance.setImage(STATE_IMAGES.search);
+        await this.draw(actionInstance, STATE_IMAGES.search, "Search");
       } else if (assignment) {
-        const formattedName = this.formatTitle(assignment.name);
-        await actionInstance.setTitle(formattedName);
-        await actionInstance.setImage(STATE_IMAGES.workstream);
+        await this.draw(actionInstance, STATE_IMAGES.workstream, assignment.name);
       }
     }
   }
@@ -6394,74 +6428,41 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
       const stateKey2 = "dice";
       if (lastRenderedState.get(actionId) === stateKey2) return;
       lastRenderedState.set(actionId, stateKey2);
-      await actionInstance.setTitle("");
-      await actionInstance.setImage(STATE_IMAGES.launchRandom);
+      await this.draw(actionInstance, STATE_IMAGES.launchRandom, "");
       return;
     }
     const window = windows[buttonIndex];
     const displayName = window.displayName || window.title;
-    const formattedTitle = this.formatTitle(displayName);
-    const imageKey = window.claudeState === "notRunning" ? "notRunning" : window.claudeState;
-    const stateKey = `${window.id}|${imageKey}|${formattedTitle}`;
+    const stateKey = `${window.id}|${window.claudeState}|${displayName}`;
     if (lastRenderedState.get(actionId) === stateKey) return;
     lastRenderedState.set(actionId, stateKey);
-    await actionInstance.setTitle(formattedTitle);
-    await actionInstance.setImage(STATE_IMAGES[imageKey] || STATE_IMAGES.notRunning);
+    await this.draw(actionInstance, this.stateImage(window), displayName);
   }
-  /**
-   * Format title for multi-line display on button
-   * Splits at natural break points (hyphens or spaces) or midpoint
-   * Truncates lines that are too long
-   */
-  formatTitle(title) {
-    const maxLineLength = 9;
-    if (title.length <= maxLineLength) {
-      return title;
-    }
-    const midpoint = Math.floor(title.length / 2);
-    let splitIndex = -1;
-    for (let i = 0; i <= midpoint; i++) {
-      if (midpoint + i < title.length && (title[midpoint + i] === "-" || title[midpoint + i] === " ")) {
-        splitIndex = midpoint + i;
-        break;
-      }
-      if (midpoint - i >= 0 && (title[midpoint - i] === "-" || title[midpoint - i] === " ")) {
-        splitIndex = midpoint - i;
-        break;
-      }
-    }
-    let line1;
-    let line2;
-    if (splitIndex > 0 && splitIndex < title.length - 1) {
-      const char = title[splitIndex];
-      if (char === "-") {
-        line1 = title.substring(0, splitIndex + 1);
-        line2 = title.substring(splitIndex + 1);
-      } else {
-        line1 = title.substring(0, splitIndex);
-        line2 = title.substring(splitIndex + 1);
-      }
-    } else {
-      line1 = title.substring(0, midpoint);
-      line2 = title.substring(midpoint);
-    }
-    if (line1.length > maxLineLength) {
-      line1 = line1.substring(0, maxLineLength - 1) + "\u2026";
-    }
-    if (line2.length > maxLineLength) {
-      line2 = line2.substring(0, maxLineLength - 1) + "\u2026";
-    }
-    return line1 + "\n" + line2;
+  stateImage(window) {
+    return STATE_IMAGES[window.claudeState] || STATE_IMAGES.notRunning;
+  }
+  /** Draw a button: its icon with a name over it, in the same font as the project button */
+  async draw(actionInstance, image, title) {
+    await actionInstance.setImage(labelImage(iconSvg(image), title));
   }
 };
 _init = __decoratorStart(_a);
 GhosttyWindowAction = __decorateElement(_init, 0, "GhosttyWindowAction", _GhosttyWindowAction_decorators, GhosttyWindowAction);
 __runInitializers(_init, 1, GhosttyWindowAction);
+var icons = /* @__PURE__ */ new Map();
+function iconSvg(image) {
+  let svg = icons.get(image);
+  if (svg === void 0) {
+    svg = fs4.readFileSync(path5.join(__dirname, "..", `${image}.svg`), "utf-8");
+    icons.set(image, svg);
+  }
+  return svg;
+}
 
 // src/services/detect.ts
-var fs4 = __toESM(require("node:fs/promises"));
+var fs5 = __toESM(require("node:fs/promises"));
 var os3 = __toESM(require("node:os"));
-var path5 = __toESM(require("node:path"));
+var path6 = __toESM(require("node:path"));
 
 // src/services/project.ts
 function summarizeProject(items, folder) {
@@ -6499,29 +6500,25 @@ var MAX_NAME = 11;
 function projectImage(name, { state, count }) {
   const letters = [...name];
   const label = letters.length > MAX_NAME ? `${letters.slice(0, MAX_NAME - 1).join("")}\u2026` : name;
-  const text2 = (y, size, content, fill = "#FFFFFF") => `<text x="72" y="${y}" font-family="Helvetica, Arial" font-size="${size}" font-weight="bold" fill="${fill}" text-anchor="middle">${escapeXml(content)}</text>`;
   const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-state="${state ?? "none"}">
 <rect width="144" height="144" rx="16" fill="#1F2937"/>
-${text2(32, 22, label)}
+${svgText(32, 22, label)}
 <path class="folder" d="M34 52a6 6 0 0 1 6-6h20l8 9h36a6 6 0 0 1 6 6v41a6 6 0 0 1-6 6H40a6 6 0 0 1-6-6z" fill="${COLOURS[state ?? "none"]}"/>
-${count > 0 ? text2(95, 34, String(count)) : ""}
-${state ? text2(132, 20, state) : text2(131, 15, "none on this Mac", "#D1D5DB")}
+${count > 0 ? svgText(95, 34, String(count)) : ""}
+${state ? svgText(132, 20, state) : svgText(131, 15, "none on this Mac", "#D1D5DB")}
 </svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 function trimSlash(folder) {
   return folder.replace(/\/+$/, "");
 }
-function escapeXml(value) {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
 
 // src/services/detect.ts
 async function detectProjects(homeDir = os3.homedir()) {
-  const file = path5.join(homeDir, "Library", "Application Support", "Claude", "remote-control-state.json");
+  const file = path6.join(homeDir, "Library", "Application Support", "Claude", "remote-control-state.json");
   let identities;
   try {
-    identities = JSON.parse(await fs4.readFile(file, "utf-8"))?.identities;
+    identities = JSON.parse(await fs5.readFile(file, "utf-8"))?.identities;
   } catch {
     return [];
   }
@@ -6530,9 +6527,9 @@ async function detectProjects(homeDir = os3.homedir()) {
     for (const entry of values(identity?.approvedFolders)) {
       const { channel_id: id, path: approved } = entry ?? {};
       const url = `https://claude.ai/code/project/${id}`;
-      if (typeof approved !== "string" || !path5.isAbsolute(approved) || !projectId(url)) continue;
-      const folder = path5.resolve(approved);
-      found.set(`${id} ${folder}`, { url, folder, name: path5.basename(folder) });
+      if (typeof approved !== "string" || !path6.isAbsolute(approved) || !projectId(url)) continue;
+      const folder = path6.resolve(approved);
+      found.set(`${id} ${folder}`, { url, folder, name: path6.basename(folder) });
     }
   }
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name) || a.url.localeCompare(b.url));
@@ -6543,10 +6540,10 @@ function pickUnused(projects, buttons) {
 }
 async function detectAccounts(homeDir = os3.homedir()) {
   const accounts = [{ configDir: "", name: "Default (~/.claude)" }];
-  const names = await fs4.readdir(homeDir).catch(() => []);
+  const names = await fs5.readdir(homeDir).catch(() => []);
   for (const name of names.filter((n) => n.startsWith(".claude-")).sort()) {
-    const configDir = path5.join(homeDir, name);
-    if (await fs4.access(path5.join(configDir, ".claude.json")).then(() => true, () => false)) {
+    const configDir = path6.join(homeDir, name);
+    if (await fs5.access(path6.join(configDir, ".claude.json")).then(() => true, () => false)) {
       accounts.push({ configDir, name: `~/${name}` });
     }
   }
@@ -6639,9 +6636,9 @@ __runInitializers(_init2, 1, ProjectAction);
 
 // src/services/planUsage.ts
 var import_node_child_process2 = require("node:child_process");
-var fs5 = __toESM(require("node:fs"));
+var fs6 = __toESM(require("node:fs"));
 var os4 = __toESM(require("node:os"));
-var path6 = __toESM(require("node:path"));
+var path7 = __toESM(require("node:path"));
 var import_node_util2 = require("node:util");
 function parseUsage(text2) {
   const line = text2.match(/^Current week \(all models\): (\d+)% used.*$/m);
@@ -6661,7 +6658,7 @@ async function readUsage(configDir, run = runClaude, baseEnv = process.env) {
   }
 }
 async function runClaude(args, env) {
-  const command = [path6.join(os4.homedir(), ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"].find((file) => fs5.existsSync(file)) ?? "claude";
+  const command = [path7.join(os4.homedir(), ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"].find((file) => fs6.existsSync(file)) ?? "claude";
   const running = (0, import_node_util2.promisify)(import_node_child_process2.execFile)(command, args, { env, cwd: os4.tmpdir(), timeout: 6e4 });
   running.child.stdin?.end();
   return (await running).stdout;
@@ -6671,14 +6668,13 @@ function usageImage(usage, old = false) {
   const percent = usage?.percent ?? 0;
   const level = old || !usage ? "old" : percent >= 90 ? "full" : percent >= 70 ? "high" : "ok";
   const footer = old ? "not updated" : !usage ? "no reading" : usage.resets ? `resets ${usage.resets}` : "";
-  const text2 = (y, size, fill, content) => `<text x="72" y="${y}" font-family="Helvetica, Arial" font-size="${size}" font-weight="bold" fill="${fill}" text-anchor="middle">${content}</text>`;
   const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-level="${level}">
 <rect width="144" height="144" rx="16" fill="#1F2937"/>
-${text2(32, 20, "#D1D5DB", "Weekly")}
-${text2(82, 46, "#FFFFFF", usage ? `${percent}%` : "--")}
+${svgText(32, 20, "Weekly", "#D1D5DB")}
+${svgText(82, 46, usage ? `${percent}%` : "--")}
 <rect x="16" y="96" width="112" height="12" rx="6" fill="#374151"/>
 <rect x="16" y="96" width="${112 * Math.min(percent, 100) / 100}" height="12" rx="6" fill="${COLOURS2[level]}"/>
-${text2(130, 17, "#D1D5DB", footer)}
+${svgText(130, 17, footer, "#D1D5DB")}
 </svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }

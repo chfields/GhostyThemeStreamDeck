@@ -1,3 +1,5 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import streamDeck, {
   action,
   KeyDownEvent,
@@ -10,6 +12,7 @@ import streamDeck, {
 import { WindowStateManager } from '../services/WindowStateManager';
 import { WorkstreamInfo } from '../services/ThemePickerClient';
 import { DeckItem } from '../services/desktopSessions';
+import { labelImage } from '../services/buttonLabel';
 
 // Map of action ID to assigned window index
 const buttonAssignments = new Map<string, number>();
@@ -94,6 +97,9 @@ export class GhosttyWindowAction extends SingletonAction {
     usedIndices.add(buttonIndex);
     buttonAssignments.set(actionId, buttonIndex);
 
+    // Names are drawn into the image, so clear any title Stream Deck would draw over it
+    await actionInstance.setTitle('');
+
     // Update this button with current state
     const windows = stateManager.getWindows();
     await this.updateButton(actionInstance, buttonIndex, windows);
@@ -151,7 +157,7 @@ export class GhosttyWindowAction extends SingletonAction {
       try {
         await stateManager.focusWindow(window.id);
         lastRenderedState.delete(actionId);
-        await actionInstance.setTitle('...');
+        await this.draw(actionInstance, this.stateImage(window), '...');
         setTimeout(async () => {
           if (stateManager) {
             await this.updateButton(actionInstance, buttonIndex, stateManager.getWindows());
@@ -198,7 +204,7 @@ export class GhosttyWindowAction extends SingletonAction {
         // Workstream button: launch the workstream
         try {
           lastRenderedState.delete(actionId);
-          await actionInstance.setTitle('...');
+          await this.draw(actionInstance, STATE_IMAGES.workstream, '...');
           await stateManager.launchWorkstream(assignment.id);
         } catch (err) {
           console.error('Failed to launch workstream:', err);
@@ -232,7 +238,7 @@ export class GhosttyWindowAction extends SingletonAction {
       // Short press on dice button: launch random
       try {
         lastRenderedState.delete(actionId);
-        await actionInstance.setTitle('...');
+        await this.draw(actionInstance, STATE_IMAGES.launchRandom, '');
         await stateManager.launchRandom();
         setTimeout(async () => {
           if (stateManager) {
@@ -343,12 +349,9 @@ export class GhosttyWindowAction extends SingletonAction {
       const assignment = workstreamAssignments.get(actionId);
 
       if (assignment === 'search') {
-        await actionInstance.setTitle('Search');
-        await actionInstance.setImage(STATE_IMAGES.search);
+        await this.draw(actionInstance, STATE_IMAGES.search, 'Search');
       } else if (assignment) {
-        const formattedName = this.formatTitle(assignment.name);
-        await actionInstance.setTitle(formattedName);
-        await actionInstance.setImage(STATE_IMAGES.workstream);
+        await this.draw(actionInstance, STATE_IMAGES.workstream, assignment.name);
       }
       // Window buttons keep their current display (not in workstreamAssignments)
     }
@@ -408,86 +411,39 @@ export class GhosttyWindowAction extends SingletonAction {
       const stateKey = 'dice';
       if (lastRenderedState.get(actionId) === stateKey) return;
       lastRenderedState.set(actionId, stateKey);
-      await actionInstance.setTitle('');
-      await actionInstance.setImage(STATE_IMAGES.launchRandom);
+      await this.draw(actionInstance, STATE_IMAGES.launchRandom, '');
       return;
     }
 
     const window = windows[buttonIndex];
 
-    // Set title to display name, formatted for multiple lines
     const displayName = window.displayName || window.title;
-    const formattedTitle = this.formatTitle(displayName);
-    const imageKey = window.claudeState === 'notRunning' ? 'notRunning' : window.claudeState;
 
     // Skip update if nothing changed for this button
-    const stateKey = `${window.id}|${imageKey}|${formattedTitle}`;
+    const stateKey = `${window.id}|${window.claudeState}|${displayName}`;
     if (lastRenderedState.get(actionId) === stateKey) return;
     lastRenderedState.set(actionId, stateKey);
 
-    await actionInstance.setTitle(formattedTitle);
-    await actionInstance.setImage(STATE_IMAGES[imageKey] || STATE_IMAGES.notRunning);
+    await this.draw(actionInstance, this.stateImage(window), displayName);
   }
 
-  /**
-   * Format title for multi-line display on button
-   * Splits at natural break points (hyphens or spaces) or midpoint
-   * Truncates lines that are too long
-   */
-  private formatTitle(title: string): string {
-    const maxLineLength = 9;
-
-    // If short enough, return as-is
-    if (title.length <= maxLineLength) {
-      return title;
-    }
-
-    // Try to split at hyphen or space near middle
-    const midpoint = Math.floor(title.length / 2);
-
-    // Look for hyphen or space to split at
-    let splitIndex = -1;
-
-    // Search outward from midpoint for a good split point
-    for (let i = 0; i <= midpoint; i++) {
-      if (midpoint + i < title.length && (title[midpoint + i] === '-' || title[midpoint + i] === ' ')) {
-        splitIndex = midpoint + i;
-        break;
-      }
-      if (midpoint - i >= 0 && (title[midpoint - i] === '-' || title[midpoint - i] === ' ')) {
-        splitIndex = midpoint - i;
-        break;
-      }
-    }
-
-    let line1: string;
-    let line2: string;
-
-    if (splitIndex > 0 && splitIndex < title.length - 1) {
-      const char = title[splitIndex];
-      if (char === '-') {
-        // Keep hyphen on first line
-        line1 = title.substring(0, splitIndex + 1);
-        line2 = title.substring(splitIndex + 1);
-      } else {
-        // Space - don't include it
-        line1 = title.substring(0, splitIndex);
-        line2 = title.substring(splitIndex + 1);
-      }
-    } else {
-      // No good split point - split at midpoint
-      line1 = title.substring(0, midpoint);
-      line2 = title.substring(midpoint);
-    }
-
-    // Truncate lines if too long
-    if (line1.length > maxLineLength) {
-      line1 = line1.substring(0, maxLineLength - 1) + '…';
-    }
-    if (line2.length > maxLineLength) {
-      line2 = line2.substring(0, maxLineLength - 1) + '…';
-    }
-
-    return line1 + '\n' + line2;
+  private stateImage(window: DeckItem): string {
+    return STATE_IMAGES[window.claudeState] || STATE_IMAGES.notRunning;
   }
+
+  /** Draw a button: its icon with a name over it, in the same font as the project button */
+  private async draw(actionInstance: Action, image: string, title: string): Promise<void> {
+    await actionInstance.setImage(labelImage(iconSvg(image), title));
+  }
+}
+
+const icons = new Map<string, string>();
+
+function iconSvg(image: string): string {
+  let svg = icons.get(image);
+  if (svg === undefined) {
+    svg = fs.readFileSync(path.join(__dirname, '..', `${image}.svg`), 'utf-8');
+    icons.set(image, svg);
+  }
+  return svg;
 }

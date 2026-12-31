@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
+import { svgText } from './svgText';
 
 export interface PlanUsage {
   /** Weekly usage across all models */
@@ -56,15 +57,13 @@ export function usageImage(usage: PlanUsage | null, old = false): string {
   const percent = usage?.percent ?? 0;
   const level = old || !usage ? 'old' : percent >= 90 ? 'full' : percent >= 70 ? 'high' : 'ok';
   const footer = old ? 'not updated' : !usage ? 'no reading' : usage.resets ? `resets ${usage.resets}` : '';
-  const text = (y: number, size: number, fill: string, content: string) =>
-    `<text x="72" y="${y}" font-family="Helvetica, Arial" font-size="${size}" font-weight="bold" fill="${fill}" text-anchor="middle">${content}</text>`;
   const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-level="${level}">
 <rect width="144" height="144" rx="16" fill="#1F2937"/>
-${text(32, 20, '#D1D5DB', 'Weekly')}
-${text(82, 46, '#FFFFFF', usage ? `${percent}%` : '--')}
+${svgText(32, 20, 'Weekly', '#D1D5DB')}
+${svgText(82, 46, usage ? `${percent}%` : '--')}
 <rect x="16" y="96" width="112" height="12" rx="6" fill="#374151"/>
 <rect x="16" y="96" width="${(112 * Math.min(percent, 100)) / 100}" height="12" rx="6" fill="${COLOURS[level]}"/>
-${text(130, 17, '#D1D5DB', footer)}
+${svgText(130, 17, footer, '#D1D5DB')}
 </svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
