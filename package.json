@@ -1,6 +1,6 @@
 {
   "name": "ghosty-theme-streamdeck",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "Session Access, a Stream Deck plugin: see what your Claude, ChatGPT and Codex sessions are doing, and press to switch to one",
   "main": "com.chfields.ghostty-claude.sdPlugin/bin/plugin.js",
   "scripts": {

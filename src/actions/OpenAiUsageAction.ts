@@ -1,11 +1,12 @@
 import streamDeck, { action, Action, KeyDownEvent, SingletonAction, WillAppearEvent, WillDisappearEvent } from '@elgato/streamdeck';
 import { openAiLogo } from '../services/appLogos';
 import { readOpenAiUsage } from '../services/openaiUsage';
+import { openUsagePage } from '../services/openUsagePage';
 import { PlanUsage, usageImage } from '../services/planUsage';
 
 const REFRESH_MS = 10 * 60 * 1000;
 
-/** Shows the weekly Codex limit of a ChatGPT plan. Refreshes every 10 minutes, or when pressed. */
+/** Shows the weekly Codex limit of a ChatGPT plan. Refreshes every 10 minutes. Pressing it refreshes and opens the usage web page. */
 @action({ UUID: 'com.chfields.ghostty-claude.openai-usage' })
 export class OpenAiUsageAction extends SingletonAction {
   private buttons = new Map<string, Action>();
@@ -27,8 +28,15 @@ export class OpenAiUsageAction extends SingletonAction {
     }
   }
 
-  override async onKeyDown(_ev: KeyDownEvent<object>): Promise<void> {
-    await this.refresh();
+  override async onKeyDown(ev: KeyDownEvent<object>): Promise<void> {
+    const refreshed = this.refresh();
+    try {
+      await openUsagePage('openai');
+    } catch (error) {
+      streamDeck.logger.error('Could not open the usage page:', error);
+      await ev.action.showAlert();
+    }
+    await refreshed;
   }
 
   /** There is one ChatGPT sign-in, so every button shows the same reading */

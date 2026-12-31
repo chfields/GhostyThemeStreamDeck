@@ -83,13 +83,13 @@ A new button picks a project that isn't on another button on the page. Select th
 
 ### Claude Usage
 
-Shows weekly plan usage for all models and the day it resets. It refreshes every 10 minutes, or when pressed, by running `claude -p /usage`, which uses no tokens. It needs [Claude Code](https://code.claude.com/docs) installed.
+Shows weekly plan usage for all models and the day it resets. It refreshes every 10 minutes, or when pressed, by running `claude -p /usage`, which uses no tokens. Pressing it also opens the usage page in the Claude app. It needs [Claude Code](https://code.claude.com/docs) installed.
 
 It reads the account in `~/.claude`. Select the key to choose another account, if you keep one in a `~/.claude-…` folder with `CLAUDE_CONFIG_DIR`.
 
 ### OpenAI Usage
 
-Shows the weekly Codex limit of your ChatGPT plan and the day it resets. It refreshes the same way, by asking the Codex program inside the ChatGPT app. It doesn't cover message limits for ordinary ChatGPT chats.
+Shows the weekly Codex limit of your ChatGPT plan and the day it resets. It refreshes the same way, by asking the Codex program inside the ChatGPT app. Pressing it also opens your Codex usage page in the browser, because the ChatGPT app has no link to its own. It doesn't cover message limits for ordinary ChatGPT chats.
 
 On plans that also have a 5-hour limit, both usage buttons show it above the weekly one, with the reset time of whichever is fuller:
 
