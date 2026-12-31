@@ -15,16 +15,18 @@ const record = (over: Partial<DesktopRecord> = {}): DesktopRecord => ({
   sessionId: 'local_1', cliSessionId: 'cli-1', title: 'Record title',
   cwd: '/Users/me/my-app', isArchived: false, ...over,
 });
-const hook = (state: string, timestampMs = 10_000, transcriptMtimeMs?: number): HookState => ({
-  state, sessionId: 'cli-1', timestampMs, transcriptMtimeMs,
+const hook = (state: string, timestampMs = 10_000, over: Partial<HookState> = {}): HookState => ({
+  state, sessionId: 'cli-1', timestampMs, ...over,
 });
 
 const stateCases: [string, string | undefined, HookState | undefined, string][] = [
+  ['prompt open, hook recorded it', 'waiting', hook('asking'), 'asking'],
+  ['prompt open, no hook', 'waiting', undefined, 'asking'],
   ['busy, no hook', 'busy', undefined, 'working'],
-  ['busy, permission prompt open', 'busy', hook('asking', 10_000, 10_900), 'asking'],
-  ['busy, permission answered', 'busy', hook('asking', 10_000, 11_000), 'working'],
+  ['busy after a permission was approved', 'busy', hook('asking', 10_000, { kind: 'permission' }), 'working'],
   ['busy after an earlier finish', 'busy', hook('waiting'), 'working'],
-  ['idle after a question', 'idle', hook('asking', 10_000, 15_000), 'asking'],
+  ['idle after a question', 'idle', hook('asking', 10_000, { kind: 'question' }), 'asking'],
+  ['idle after a permission was declined', 'idle', hook('asking', 10_000, { kind: 'permission' }), 'waiting'],
   ['idle after finishing', 'idle', hook('waiting'), 'waiting'],
   ['idle, no hook', 'idle', undefined, 'waiting'],
   ['status not recognised', 'other', undefined, 'running'],
@@ -58,6 +60,14 @@ test('a stopped session stays only while asking and under 24 hours old', () => {
   assert.deepEqual(ids(hook('asking', NOW - 24 * HOUR + 60_000)), ['local_1 asking']);
   assert.deepEqual(ids(hook('asking', NOW - 24 * HOUR)), []);
   assert.deepEqual(ids(hook('waiting', NOW - HOUR)), []);
+});
+
+test('a stopped session whose permission prompt was dealt with is absent', () => {
+  const at = NOW - HOUR;
+  const count = (over: Partial<HookState>) => buildDesktopItems([], [hook('asking', at, over)], [record()], NOW).length;
+  assert.equal(count({ kind: 'permission', transcriptMtimeMs: at + 900 }), 1, 'still open when it stopped');
+  assert.equal(count({ kind: 'permission', transcriptMtimeMs: at + 1000 }), 0, 'answered or declined');
+  assert.equal(count({ kind: 'question', transcriptMtimeMs: at + 900_000 }), 1, 'a late transcript write is not an answer');
 });
 
 test('an archived stopped session is absent', () => {

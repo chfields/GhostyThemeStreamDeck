@@ -29,6 +29,8 @@ export interface HookState {
   state: string;
   sessionId: string;
   timestampMs: number;
+  /** What was being asked: "permission" or "question" */
+  kind?: string;
   transcriptMtimeMs?: number;
 }
 
@@ -45,22 +47,27 @@ export interface DesktopRecord {
 const STOPPED_ASKING_MS = 24 * 60 * 60 * 1000;
 
 export function resolveState(status: string | undefined, hook?: HookState): ClaudeState {
-  const asking = hook?.state === 'asking';
-  if (status === 'idle') {
-    return asking ? 'asking' : 'waiting';
+  switch (status) {
+    case 'waiting': // a permission prompt or question is open
+      return 'asking';
+    case 'busy':
+      return 'working';
+    case 'idle':
+      // Nothing can be pending on an idle session except a question in Claude's last reply. No hook
+      // fires when a permission prompt is declined, so its "asking" is left over.
+      return hook?.state === 'asking' && hook.kind !== 'permission' ? 'asking' : 'waiting';
+    default:
+      return 'running';
   }
-  if (status === 'busy') {
-    return asking && !wroteSince(hook) ? 'asking' : 'working';
-  }
-  return 'running';
 }
 
-/**
- * Whether the transcript has moved on since the hook fired, meaning the question was answered.
- * Hook timestamps are whole seconds, so only a write from the next second on counts.
- */
-function wroteSince(hook: HookState): boolean {
-  return (hook.transcriptMtimeMs ?? 0) >= hook.timestampMs + 1000;
+/** Whether a session that has stopped was still asking something when it did */
+function stoppedAsking(hook: HookState): boolean {
+  if (hook.state !== 'asking') return false;
+  // The transcript moves on when a permission prompt is answered or declined. Hook times are whole
+  // seconds, so only a write from the next second on counts. Questions are left alone: Claude also
+  // writes a recap some minutes after asking one.
+  return hook.kind !== 'permission' || (hook.transcriptMtimeMs ?? 0) < hook.timestampMs + 1000;
 }
 
 export function buildDesktopItems(
@@ -85,7 +92,7 @@ export function buildDesktopItems(
   const runningAnywhere = new Set(live.map(s => s.sessionId));
   for (const record of records) {
     const hook = record.cliSessionId ? hookBySession.get(record.cliSessionId) : undefined;
-    if (hook?.state === 'asking' && nowMs - hook.timestampMs < STOPPED_ASKING_MS
+    if (hook && stoppedAsking(hook) && nowMs - hook.timestampMs < STOPPED_ASKING_MS
       && !record.isArchived && !liveDesktop.has(record.sessionId) && !runningAnywhere.has(hook.sessionId)) {
       items.push(toItem(record.sessionId, record.title || path.basename(record.cwd), 'asking'));
     }

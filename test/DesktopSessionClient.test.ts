@@ -39,15 +39,19 @@ test('reads a session from the three folders', async (t) => {
   assert.deepEqual(await summary(new DesktopSessionClient(h.home, alive)), ['My session: asking']);
 });
 
-test('a transcript written after the question means Claude is working again', async (t) => {
+test('reads the prompt kind and transcript time of a stopped session', async (t) => {
   const h = makeHome(t);
   const transcript = h.write('t.jsonl', 'x');
-  h.session('busy'); h.record('My session'); h.hook('asking', 1_799_999_000, transcript);
+  h.record('My session');
+  h.write('.claude-states/state-pid-10.json', {
+    state: 'asking', session_id: 'cli-1', timestamp: 1_799_999_000, transcript_path: transcript,
+    prompt: { kind: 'permission', text: 'Bash: ls' },
+  });
   const client = new DesktopSessionClient(h.home, alive);
   fs.utimesSync(transcript, 1_799_999_000, 1_799_999_000);
   assert.deepEqual(await summary(client), ['My session: asking']);
   fs.utimesSync(transcript, 1_799_999_005, 1_799_999_005);
-  assert.deepEqual(await summary(client), ['My session: working']);
+  assert.deepEqual(await summary(client), []);
 });
 
 test('half-written and wrongly shaped files are skipped, the rest still load', async (t) => {

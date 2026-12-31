@@ -57,6 +57,7 @@ export class DesktopSessionClient {
         state,
         sessionId,
         timestampMs: json.timestamp * 1000,
+        kind: text((json.prompt as Json | null | undefined)?.kind),
         transcriptMtimeMs: transcript ? await modifiedAt(transcript) : undefined,
       };
     }));
