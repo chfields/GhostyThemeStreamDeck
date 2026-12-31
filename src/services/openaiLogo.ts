@@ -39,7 +39,7 @@ export function drawLogo(logo: Logo, x: number, y: number, size: number): string
 export function openAiBadge(kind: OpenAiKind, logo: Logo | null, large = false): string {
   const label = (text: string, x: number) => `${svgText(132.5, 13, text, '#1F2937', x + 1.5)}\n${svgText(131, 13, text, '#FFFFFF', x)}`;
   if (!logo) return kind === 'codex' ? label('Codex', 28) : label('GPT', 24);
-  return `${large ? drawLogo(logo, 50, 84, 44) : drawLogo(logo, 9, 105, 30)}${kind === 'codex' ? `\n${label('Codex', 119)}` : ''}`;
+  return `${large ? drawLogo(logo, 50, 84, 44) : drawLogo(logo, 9, 105, 30)}${kind === 'codex' ? `\n${label('Codex', 115)}` : ''}`;
 }
 
 /** Make every pixel of a PNG white, keeping its transparency. Null unless it is 8-bit RGBA. */

@@ -1,4 +1,4 @@
-# Ghostty Theme Stream Deck Plugin
+# Session Access
 
 Stream Deck plugin that shows what each Claude Code session is doing, in Ghostty windows and in the Claude desktop app, and switches to it when you press its button. ChatGPT chats and Codex threads from the ChatGPT desktop app are shown too.
 
@@ -119,7 +119,7 @@ npm test
 
 ## Configuration
 
-Add "Ghostty Window" buttons to your Stream Deck profile. The plugin will automatically assign windows to buttons based on their Claude state priority.
+Add "Session" buttons, under Session Access in the action list, to your Stream Deck profile. The plugin assigns sessions to them by how urgently each needs you.
 
 Typical setup: Add 4-8 buttons in a row to see all your Claude windows at a glance.
 

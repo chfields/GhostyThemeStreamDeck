@@ -6354,7 +6354,7 @@ function openAiBadge(kind, logo, large = false) {
 ${svgText(131, 13, text2, "#FFFFFF", x)}`;
   if (!logo) return kind === "codex" ? label("Codex", 28) : label("GPT", 24);
   return `${large ? drawLogo(logo, 50, 84, 44) : drawLogo(logo, 9, 105, 30)}${kind === "codex" ? `
-${label("Codex", 119)}` : ""}`;
+${label("Codex", 115)}` : ""}`;
 }
 function whiten(png) {
   try {

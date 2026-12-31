@@ -1,7 +1,7 @@
 {
   "name": "ghosty-theme-streamdeck",
   "version": "1.5.0",
-  "description": "Stream Deck plugin for Ghostty window management with Claude state indicators",
+  "description": "Session Access, a Stream Deck plugin: see what your Claude, ChatGPT and Codex sessions are doing, and press to switch to one",
   "main": "com.chfields.ghostty-claude.sdPlugin/bin/plugin.js",
   "scripts": {
     "build": "tsc && esbuild src/plugin.ts --bundle --platform=node --target=node20 --format=cjs --outfile=com.chfields.ghostty-claude.sdPlugin/bin/plugin.js",

@@ -2,10 +2,10 @@
   "SDKVersion": 2,
   "Author": "chfields",
   "CodePath": "bin/plugin.js",
-  "Description": "See what each Claude Code session is doing, in Ghostty and the Claude desktop app, and press to switch to it.",
-  "Name": "Ghostty Claude",
+  "Description": "See what your Claude, ChatGPT and Codex sessions are doing, and press to switch to one.",
+  "Name": "Session Access",
   "Version": "1.5.0",
-  "Category": "Ghostty Tracker",
+  "Category": "Session Access",
   "CategoryIcon": "icons/category",
   "Icon": "icons/plugin",
   "OS": [
@@ -24,7 +24,7 @@
   "Actions": [
     {
       "Icon": "images/action",
-      "Name": "Ghostty Window",
+      "Name": "Session",
       "States": [
         {
           "Image": "images/not-running",
