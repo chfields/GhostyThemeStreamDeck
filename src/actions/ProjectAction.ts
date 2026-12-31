@@ -1,6 +1,7 @@
 import streamDeck, {
   action, Action, DidReceiveSettingsEvent, KeyDownEvent, SendToPluginEvent, SingletonAction, WillAppearEvent, WillDisappearEvent,
 } from '@elgato/streamdeck';
+import { claudeLogo } from '../services/appLogos';
 import { DesktopSessionClient } from '../services/DesktopSessionClient';
 import { detectProjects, pickUnused } from '../services/detect';
 import { openDesktopSession } from '../services/openDesktopSession';
@@ -83,7 +84,7 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
       // Settled separately, so a problem with one button can't stop the others updating
       const results = await Promise.allSettled([...this.buttons.values()].map(async entry => {
         const { name, folder } = entry.settings;
-        const image = projectImage(name || 'Project', summarizeProject(items, folder ?? ''));
+        const image = projectImage(name || 'Project', summarizeProject(items, folder ?? ''), claudeLogo());
         if (image !== entry.shown) {
           await entry.button.setImage(image);
           entry.shown = image;

@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
+import { drawLogo, Logo } from './appLogos';
 import { svgText } from './svgText';
 
 export interface PlanUsage {
@@ -52,14 +53,18 @@ async function runClaude(args: string[], env: NodeJS.ProcessEnv): Promise<string
 
 const COLOURS = { ok: '#22C55E', high: '#F59E0B', full: '#EF4444', old: '#6B7280' };
 
-/** Draw the button. `old` means the last refresh failed and this is an earlier reading. */
-export function usageImage(usage: PlanUsage | null, old = false, { title, artwork } = { title: 'Weekly', artwork: '' }): string {
+/**
+ * Draw the button
+ * @param old the last refresh failed and this is an earlier reading
+ * @param owner whose usage it is
+ */
+export function usageImage(usage: PlanUsage | null, old: boolean, owner: { title: string; logo: Logo | null }): string {
   const percent = usage?.percent ?? 0;
   const level = old || !usage ? 'old' : percent >= 90 ? 'full' : percent >= 70 ? 'high' : 'ok';
   const footer = old ? 'not updated' : !usage ? 'no reading' : usage.resets ? `resets ${usage.resets}` : '';
   const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-level="${level}">
 <rect width="144" height="144" rx="16" fill="#1F2937"/>
-${artwork}${svgText(32, 20, title, '#D1D5DB', artwork ? 82 : 72)}
+${owner.logo ? drawLogo(owner.logo, 12, 14, 24) : ''}${svgText(32, 20, owner.title, '#D1D5DB', owner.logo ? 82 : 72)}
 ${svgText(82, 46, usage ? `${percent}%` : '--')}
 <rect x="16" y="96" width="112" height="12" rx="6" fill="#374151"/>
 <rect x="16" y="96" width="${(112 * Math.min(percent, 100)) / 100}" height="12" rx="6" fill="${COLOURS[level]}"/>

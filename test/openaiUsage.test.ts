@@ -40,7 +40,9 @@ test('an error, a crash, silence or a missing program gives nothing', async () =
 });
 
 test('the button says whose usage it is', () => {
-  const svg = decodeURIComponent(usageImage({ percent: 16, resets: 'Jan 5' }, false, { title: 'OpenAI', artwork: '<g id="logo"/>' }));
-  assert.match(svg, />OpenAI<[\s\S]*>16%<[\s\S]*Jan 5/);
-  assert.match(svg, /<g id="logo"\/>/);
+  const svg = decodeURIComponent(usageImage({ percent: 16, resets: 'Jan 5' }, false, { title: 'OpenAI', logo: { white: 'data:image/png;base64,AAA', dark: 'data:image/png;base64,BBB' } }));
+  assert.match(svg, /AAA[\s\S]*>OpenAI<[\s\S]*>16%<[\s\S]*Jan 5/);
+  const plain = decodeURIComponent(usageImage(null, false, { title: 'Claude', logo: null }));
+  assert.match(plain, /x="72"[^>]*>Claude</, 'centered when there is no logo');
+  assert.doesNotMatch(plain, /<image/);
 });

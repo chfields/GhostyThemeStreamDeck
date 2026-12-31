@@ -13,7 +13,7 @@ import { WindowStateManager } from '../services/WindowStateManager';
 import { WorkstreamInfo } from '../services/ThemePickerClient';
 import { DeckItem } from '../services/desktopSessions';
 import { labelImage } from '../services/buttonLabel';
-import { openAiBadge, openAiLogo } from '../services/openaiLogo';
+import { openAiBadge, openAiLogo } from '../services/appLogos';
 
 // Map of action ID to assigned window index
 const buttonAssignments = new Map<string, number>();

@@ -53,7 +53,9 @@ Within a state, the most recently finished comes first.
 Each button shows:
 - A colored state indicator icon
 - The project/workstream name, or the session's title
-- The OpenAI logo on ChatGPT chats and Codex threads, with a "Codex" label on threads. The logo is read from the installed ChatGPT app; without it there is a text label.
+- The OpenAI logo on ChatGPT chats and Codex threads, with a "Codex" label on threads. Without the ChatGPT app there is a text label.
+
+Usage and project buttons show the logo of the service they are about. Logos are read from the installed Claude and ChatGPT apps, not included in this plugin.
 
 ### Button Actions
 

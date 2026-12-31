@@ -1,5 +1,5 @@
 import streamDeck, { action, Action, KeyDownEvent, SingletonAction, WillAppearEvent, WillDisappearEvent } from '@elgato/streamdeck';
-import { drawLogo, openAiLogo } from '../services/openaiLogo';
+import { openAiLogo } from '../services/appLogos';
 import { readOpenAiUsage } from '../services/openaiUsage';
 import { PlanUsage, usageImage } from '../services/planUsage';
 
@@ -41,9 +41,7 @@ export class OpenAiUsageAction extends SingletonAction {
     const usage = await readOpenAiUsage();
     if (!usage) streamDeck.logger.warn('Could not read Codex usage; is the ChatGPT app installed and signed in?');
     this.last = usage ?? this.last;
-    const logo = openAiLogo();
-    const image = usageImage(this.last, !usage && this.last !== null,
-      { title: 'OpenAI', artwork: logo ? drawLogo(logo, 12, 14, 24) : '' });
+    const image = usageImage(this.last, !usage && this.last !== null, { title: 'OpenAI', logo: openAiLogo() });
     await Promise.allSettled([...this.buttons.values()].map(button => button.setImage(image)));
   }
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as zlib from 'node:zlib';
-import { openAiBadge, whiten } from '../src/services/openaiLogo';
+import { openAiBadge, whiten } from '../src/services/appLogos';
 import { labelImage } from '../src/services/buttonLabel';
 
 function chunk(type: string, data: Buffer): Buffer {

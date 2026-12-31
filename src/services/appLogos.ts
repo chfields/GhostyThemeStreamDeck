@@ -3,26 +3,32 @@ import * as zlib from 'node:zlib';
 import { OpenAiKind } from './desktopSessions';
 import { svgText } from './svgText';
 
-/** The logo as image addresses, in white and in the app's own near-black */
+/** A logo as image addresses, in white and in the app's own near-black */
 export interface Logo { white: string; dark: string }
 
-// Taken from the installed app, so this plugin doesn't distribute OpenAI's logo
-const LOGO_FILE = '/Applications/ChatGPT.app/Contents/Resources/chatgptTemplate@2x.png';
-let loaded: Logo | null | undefined;
+// Read from the installed apps, so this plugin doesn't distribute anyone's logo
+const OPENAI_FILE = '/Applications/ChatGPT.app/Contents/Resources/chatgptTemplate@2x.png';
+const CLAUDE_FILE = '/Applications/Claude.app/Contents/Resources/TrayIconTemplate@3x.png';
+const loaded = new Map<string, Logo | null>();
 
-/** The logo from the installed ChatGPT app, or null if it can't be used */
-export function openAiLogo(): Logo | null {
-  if (loaded === undefined) {
-    loaded = null;
+export const openAiLogo = () => appLogo(OPENAI_FILE);
+export const claudeLogo = () => appLogo(CLAUDE_FILE);
+
+/** A logo from an installed app, or null if it can't be used */
+function appLogo(file: string): Logo | null {
+  let logo = loaded.get(file);
+  if (logo === undefined) {
+    logo = null;
     try {
-      const dark = fs.readFileSync(LOGO_FILE);
+      const dark = fs.readFileSync(file);
       const white = whiten(dark);
-      if (white) loaded = { white: address(white), dark: address(dark) };
+      if (white) logo = { white: address(white), dark: address(dark) };
     } catch {
-      // Not installed, or moved by an update: buttons get a text label
+      // Not installed, or moved by an update: buttons get text only
     }
+    loaded.set(file, logo);
   }
-  return loaded;
+  return logo;
 }
 
 /** The logo with a dark copy just behind it, like the text on buttons */

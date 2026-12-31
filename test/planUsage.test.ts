@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as os from 'node:os';
-import { parseUsage, readUsage, usageImage } from '../src/services/planUsage';
+import { PlanUsage, parseUsage, readUsage, usageImage } from '../src/services/planUsage';
 
 const OUTPUT = `Warning: this sign-in can end at any time from now until 2027-01-01.
 You are currently using your subscription to power your Claude Code usage
@@ -49,8 +49,8 @@ test('a failing command gives nothing rather than an error', async () => {
   assert.equal(await readUsage(undefined, async () => { throw new Error('signed out'); }, {}), null);
 });
 
-const svg = (...args: Parameters<typeof usageImage>) =>
-  decodeURIComponent(usageImage(...args).replace('data:image/svg+xml,', ''));
+const svg = (usage: PlanUsage | null, old = false) =>
+  decodeURIComponent(usageImage(usage, old, { title: 'Claude', logo: null }).replace('data:image/svg+xml,', ''));
 
 test('the image shows the percentage, reset day and a colour for how full it is', () => {
   assert.match(svg({ percent: 41, resets: 'Jan 5' }), />41%<[\s\S]*Jan 5/);

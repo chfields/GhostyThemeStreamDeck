@@ -79,3 +79,11 @@ test('only a button that was never set up counts as new', () => {
   assert.equal(isNewButton({ name: '', folder: '', url: '' }), false, 'cleared by hand');
   assert.equal(isNewButton({ name: 'App' }), false);
 });
+
+test('the logo sits in the folder, beside the count when there is one', () => {
+  const logo = { white: 'data:image/png;base64,AAA', dark: 'data:image/png;base64,BBB' };
+  const empty = svg('My App', { state: null, count: 0, askingId: null }, logo);
+  const busy = svg('My App', { state: 'working', count: 3, askingId: null }, logo);
+  assert.match(empty, /class="folder"[\s\S]*<image x="56"[^>]*AAA/);
+  assert.match(busy, /class="folder"[\s\S]*<image x="40"[^>]*AAA[\s\S]*x="89"[^>]*>3</);
+});

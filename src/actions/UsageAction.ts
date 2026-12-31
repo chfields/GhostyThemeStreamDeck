@@ -1,6 +1,7 @@
 import streamDeck, {
   action, Action, DidReceiveSettingsEvent, KeyDownEvent, SendToPluginEvent, SingletonAction, WillAppearEvent, WillDisappearEvent,
 } from '@elgato/streamdeck';
+import { claudeLogo } from '../services/appLogos';
 import { detectAccounts } from '../services/detect';
 import { PlanUsage, readUsage, usageImage } from '../services/planUsage';
 
@@ -73,7 +74,7 @@ export class UsageAction extends SingletonAction<UsageSettings> {
       if (this.buttons.get(button.id) !== state) return; // the button went away, or came back afresh
       if (!usage) streamDeck.logger.warn('Could not read plan usage; is Claude Code signed in?');
       state.last = usage ?? state.last;
-      await button.setImage(usageImage(state.last, !usage && state.last !== null));
+      await button.setImage(usageImage(state.last, !usage && state.last !== null, { title: 'Claude', logo: claudeLogo() }));
     } finally {
       state.busy = false;
     }

@@ -6327,22 +6327,27 @@ ${svgText(y, 22, line)}`;
 </svg>`) : svg)}`;
 }
 
-// src/services/openaiLogo.ts
+// src/services/appLogos.ts
 var fs5 = __toESM(require("node:fs"));
 var zlib = __toESM(require("node:zlib"));
-var LOGO_FILE = "/Applications/ChatGPT.app/Contents/Resources/chatgptTemplate@2x.png";
-var loaded;
-function openAiLogo() {
-  if (loaded === void 0) {
-    loaded = null;
+var OPENAI_FILE = "/Applications/ChatGPT.app/Contents/Resources/chatgptTemplate@2x.png";
+var CLAUDE_FILE = "/Applications/Claude.app/Contents/Resources/TrayIconTemplate@3x.png";
+var loaded = /* @__PURE__ */ new Map();
+var openAiLogo = () => appLogo(OPENAI_FILE);
+var claudeLogo = () => appLogo(CLAUDE_FILE);
+function appLogo(file) {
+  let logo = loaded.get(file);
+  if (logo === void 0) {
+    logo = null;
     try {
-      const dark = fs5.readFileSync(LOGO_FILE);
+      const dark = fs5.readFileSync(file);
       const white = whiten(dark);
-      if (white) loaded = { white: address(white), dark: address(dark) };
+      if (white) logo = { white: address(white), dark: address(dark) };
     } catch {
     }
+    loaded.set(file, logo);
   }
-  return loaded;
+  return logo;
 }
 function drawLogo(logo, x, y, size) {
   const image = (href, offset) => `<image x="${x + offset}" y="${y + offset}" width="${size}" height="${size}" xlink:href="${href}" xmlns:xlink="http://www.w3.org/1999/xlink"/>`;
@@ -6813,13 +6818,13 @@ async function runClaude(args, env) {
   return (await running).stdout;
 }
 var COLOURS = { ok: "#22C55E", high: "#F59E0B", full: "#EF4444", old: "#6B7280" };
-function usageImage(usage, old = false, { title, artwork } = { title: "Weekly", artwork: "" }) {
+function usageImage(usage, old, owner) {
   const percent = usage?.percent ?? 0;
   const level = old || !usage ? "old" : percent >= 90 ? "full" : percent >= 70 ? "high" : "ok";
   const footer = old ? "not updated" : !usage ? "no reading" : usage.resets ? `resets ${usage.resets}` : "";
   const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-level="${level}">
 <rect width="144" height="144" rx="16" fill="#1F2937"/>
-${artwork}${svgText(32, 20, title, "#D1D5DB", artwork ? 82 : 72)}
+${owner.logo ? drawLogo(owner.logo, 12, 14, 24) : ""}${svgText(32, 20, owner.title, "#D1D5DB", owner.logo ? 82 : 72)}
 ${svgText(82, 46, usage ? `${percent}%` : "--")}
 <rect x="16" y="96" width="112" height="12" rx="6" fill="#374151"/>
 <rect x="16" y="96" width="${112 * Math.min(percent, 100) / 100}" height="12" rx="6" fill="${COLOURS[level]}"/>
@@ -6866,12 +6871,7 @@ var OpenAiUsageAction = class extends (_a2 = SingletonAction) {
     const usage = await readOpenAiUsage();
     if (!usage) streamDeck.logger.warn("Could not read Codex usage; is the ChatGPT app installed and signed in?");
     this.last = usage ?? this.last;
-    const logo = openAiLogo();
-    const image = usageImage(
-      this.last,
-      !usage && this.last !== null,
-      { title: "OpenAI", artwork: logo ? drawLogo(logo, 12, 14, 24) : "" }
-    );
+    const image = usageImage(this.last, !usage && this.last !== null, { title: "OpenAI", logo: openAiLogo() });
     await Promise.allSettled([...this.buttons.values()].map((button) => button.setImage(image)));
   }
 };
@@ -6917,14 +6917,15 @@ var COLOURS2 = {
   none: "#6B7280"
 };
 var MAX_NAME = 11;
-function projectImage(name, { state, count }) {
+function projectImage(name, { state, count }, logo = null) {
   const letters = [...name];
   const label = letters.length > MAX_NAME ? `${letters.slice(0, MAX_NAME - 1).join("")}\u2026` : name;
   const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-state="${state ?? "none"}">
 <rect width="144" height="144" rx="16" fill="#1F2937"/>
 ${svgText(32, 22, label)}
 <path class="folder" d="M34 52a6 6 0 0 1 6-6h20l8 9h36a6 6 0 0 1 6 6v41a6 6 0 0 1-6 6H40a6 6 0 0 1-6-6z" fill="${COLOURS2[state ?? "none"]}"/>
-${count > 0 ? svgText(95, 34, String(count)) : ""}
+${logo ? count > 0 ? drawLogo(logo, 40, 68, 30) : drawLogo(logo, 56, 65, 32) : ""}
+${count > 0 ? svgText(95, 34, String(count), "#FFFFFF", logo ? 89 : 72) : ""}
 ${state ? svgText(132, 20, state) : svgText(131, 15, "none on this Mac", "#D1D5DB")}
 </svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
@@ -7035,7 +7036,7 @@ var ProjectAction = class extends (_a3 = SingletonAction) {
       const items = await this.sessions.getSessions();
       const results = await Promise.allSettled([...this.buttons.values()].map(async (entry) => {
         const { name, folder } = entry.settings;
-        const image = projectImage(name || "Project", summarizeProject(items, folder ?? ""));
+        const image = projectImage(name || "Project", summarizeProject(items, folder ?? ""), claudeLogo());
         if (image !== entry.shown) {
           await entry.button.setImage(image);
           entry.shown = image;
@@ -7108,7 +7109,7 @@ var UsageAction = class extends (_a4 = SingletonAction) {
       if (this.buttons.get(button.id) !== state) return;
       if (!usage) streamDeck.logger.warn("Could not read plan usage; is Claude Code signed in?");
       state.last = usage ?? state.last;
-      await button.setImage(usageImage(state.last, !usage && state.last !== null));
+      await button.setImage(usageImage(state.last, !usage && state.last !== null, { title: "Claude", logo: claudeLogo() }));
     } finally {
       state.busy = false;
     }
