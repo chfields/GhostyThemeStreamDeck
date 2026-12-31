@@ -6744,15 +6744,20 @@ var import_node_child_process4 = require("node:child_process");
 var os4 = __toESM(require("node:os"));
 var import_node_readline = require("node:readline");
 var WEEK_MINS = 7 * 24 * 60;
+var FIVE_HOUR_MINS = 5 * 60;
 var CODEX = {
   command: "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
   args: ["app-server"]
 };
 function weeklyUsage(limits) {
-  const week = [limits?.primary, limits?.secondary].find((limit) => limit?.windowDurationMins === WEEK_MINS);
-  if (typeof week?.usedPercent !== "number") return null;
-  const resets = week.resetsAt ? new Date(week.resetsAt * 1e3).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null;
-  return { percent: Math.round(week.usedPercent), resets };
+  const find = (mins, format) => {
+    const limit = [limits?.primary, limits?.secondary].find((each) => each?.windowDurationMins === mins);
+    if (typeof limit?.usedPercent !== "number") return null;
+    return { percent: Math.round(limit.usedPercent), resets: limit.resetsAt ? format(new Date(limit.resetsAt * 1e3)) : null };
+  };
+  const week = find(WEEK_MINS, (date) => date.toLocaleDateString("en-US", { month: "short", day: "numeric" }));
+  const fiveHour = find(FIVE_HOUR_MINS, (date) => date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s/g, " "));
+  return week && { ...week, ...fiveHour && { fiveHour } };
 }
 function readOpenAiUsage(program = CODEX, timeoutMs = 2e4) {
   return new Promise((resolve2) => {
@@ -6795,9 +6800,13 @@ var os5 = __toESM(require("node:os"));
 var path7 = __toESM(require("node:path"));
 var import_node_util4 = require("node:util");
 function parseUsage(text2) {
-  const line = text2.match(/^Current week \(all models\): (\d+)% used.*$/m);
-  if (!line) return null;
-  return { percent: Number(line[1]), resets: line[0].match(/resets (\w+ \d+)/)?.[1] ?? null };
+  const read = (name, resets) => {
+    const line = text2.match(new RegExp(`^${name}: (\\d+)% used.*$`, "m"));
+    return line && { percent: Number(line[1]), resets: line[0].match(resets)?.[1] ?? null };
+  };
+  const week = read("Current week \\(all models\\)", /resets (\w+ \d+)/);
+  const fiveHour = read("Current session", /resets .*?(\d+(?::\d+)?[ap]m)/);
+  return week && { ...week, ...fiveHour && { fiveHour } };
 }
 async function readUsage(configDir, run = runClaude, baseEnv = process.env) {
   const env = Object.fromEntries(
@@ -6819,16 +6828,23 @@ async function runClaude(args, env) {
 }
 var COLOURS = { ok: "#22C55E", high: "#F59E0B", full: "#EF4444", old: "#6B7280" };
 function usageImage(usage, old, owner) {
-  const percent = usage?.percent ?? 0;
-  const level = old || !usage ? "old" : percent >= 90 ? "full" : percent >= 70 ? "high" : "ok";
-  const footer = old ? "not updated" : !usage ? "no reading" : usage.resets ? `resets ${usage.resets}` : "";
-  const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-level="${level}">
+  const fiveHour = usage?.fiveHour;
+  const tightest = fiveHour && usage && fiveHour.percent > usage.percent ? fiveHour : usage;
+  const levelOf = (limit) => old || !limit ? "old" : limit.percent >= 90 ? "full" : limit.percent >= 70 ? "high" : "ok";
+  const bar = (limit, y, height) => `<rect x="16" y="${y}" width="112" height="${height}" rx="${height / 2}" fill="#374151"/>
+<rect x="16" y="${y}" width="${112 * Math.min(limit?.percent ?? 0, 100) / 100}" height="${height}" rx="${height / 2}" fill="${COLOURS[levelOf(limit)]}"/>`;
+  const row = (label, limit, y) => `${svgText(y, 19, label, "#D1D5DB", label.length > 2 ? 40 : 27)}
+${svgText(y, 23, `${limit.percent}%`, "#FFFFFF", limit.percent >= 100 ? 98 : 104)}
+${bar(limit, y + 7, 8)}`;
+  const body = usage && fiveHour ? `${row("5h", fiveHour, 62)}
+${row("Week", usage, 99)}` : `${svgText(82, 46, usage ? `${usage.percent}%` : "--")}
+${bar(usage, 96, 12)}`;
+  const footer = old ? "not updated" : !tightest ? "no reading" : tightest.resets ? `resets ${tightest.resets}` : "";
+  const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-level="${levelOf(tightest)}">
 <rect width="144" height="144" rx="16" fill="#1F2937"/>
 ${owner.logo ? drawLogo(owner.logo, 12, 14, 24) : ""}${svgText(32, 20, owner.title, "#D1D5DB", owner.logo ? 82 : 72)}
-${svgText(82, 46, usage ? `${percent}%` : "--")}
-<rect x="16" y="96" width="112" height="12" rx="6" fill="#374151"/>
-<rect x="16" y="96" width="${112 * Math.min(percent, 100) / 100}" height="12" rx="6" fill="${COLOURS[level]}"/>
-${svgText(130, 17, footer, "#D1D5DB")}
+${body}
+${svgText(fiveHour ? 133 : 130, fiveHour ? 15 : 17, footer, "#D1D5DB")}
 </svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }

@@ -9,7 +9,8 @@ const hours = { usedPercent: 80, windowDurationMins: 300, resetsAt: JAN5 };
 
 test('finds the weekly limit in either place', () => {
   assert.deepEqual(weeklyUsage({ primary: week, secondary: null }), { percent: 16, resets: 'Jan 5' });
-  assert.deepEqual(weeklyUsage({ primary: hours, secondary: week }), { percent: 16, resets: 'Jan 5' });
+  assert.deepEqual(weeklyUsage({ primary: hours, secondary: week }),
+    { percent: 16, resets: 'Jan 5', fiveHour: { percent: 80, resets: '8:00 PM' } });
   assert.deepEqual(weeklyUsage({ primary: { ...week, resetsAt: null } }), { percent: 16, resets: null });
 });
 

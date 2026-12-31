@@ -67,6 +67,8 @@ Add a "Claude Usage" button to see weekly plan usage for all models and the day 
 
 It reads the account in `~/.claude`. Select the key to choose another account, if you keep one in a `~/.claude-…` folder with `CLAUDE_CONFIG_DIR`.
 
+If the plan also has a 5-hour limit, both usage buttons show it above the weekly one, with the reset time of whichever is fuller.
+
 ### OpenAI usage button
 
 Add an "OpenAI Usage" button to see the weekly Codex limit of your ChatGPT plan and the day it resets. It refreshes every 10 minutes, or when pressed, by asking the Codex program inside the ChatGPT app, which signs in by itself. It doesn't cover message limits for ordinary ChatGPT chats.

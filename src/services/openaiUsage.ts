@@ -1,24 +1,30 @@
 import { spawn } from 'node:child_process';
 import * as os from 'node:os';
 import { createInterface } from 'node:readline';
-import { PlanUsage } from './planUsage';
+import { PlanUsage, UsageLimit } from './planUsage';
 
 interface Limit { usedPercent?: number; windowDurationMins?: number | null; resetsAt?: number | null }
 interface Limits { primary?: Limit | null; secondary?: Limit | null }
 
 const WEEK_MINS = 7 * 24 * 60;
+const FIVE_HOUR_MINS = 5 * 60;
 const CODEX = {
   command: '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex',
   args: ['app-server'],
 };
 
+/** The weekly limit, with the 5-hour one if the plan has it. Either can come first. */
 export function weeklyUsage(limits: Limits | null | undefined): PlanUsage | null {
-  const week = [limits?.primary, limits?.secondary].find(limit => limit?.windowDurationMins === WEEK_MINS);
-  if (typeof week?.usedPercent !== 'number') return null;
-  const resets = week.resetsAt
-    ? new Date(week.resetsAt * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    : null;
-  return { percent: Math.round(week.usedPercent), resets };
+  const find = (mins: number, format: (date: Date) => string): UsageLimit | null => {
+    const limit = [limits?.primary, limits?.secondary].find(each => each?.windowDurationMins === mins);
+    if (typeof limit?.usedPercent !== 'number') return null;
+    return { percent: Math.round(limit.usedPercent), resets: limit.resetsAt ? format(new Date(limit.resetsAt * 1000)) : null };
+  };
+  const week = find(WEEK_MINS, date => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+  // Some versions put a special space before "PM"
+  const fiveHour = find(FIVE_HOUR_MINS, date =>
+    date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' '));
+  return week && { ...week, ...(fiveHour && { fiveHour }) };
 }
 
 /**
