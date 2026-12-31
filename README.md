@@ -2,6 +2,10 @@
 
 A Stream Deck plugin that shows what your Claude, ChatGPT and Codex sessions are doing. Each session gets a button. The color tells you whether it needs you, has finished or is still working, and pressing it takes you there.
 
+<img src="docs/images/deck.png" width="620" alt="A Stream Deck with ten session buttons colored by state: two red ones asking, three amber ones finished, four blue ones working and a gray terminal window. Below them are Claude and OpenAI usage, and two project folders.">
+
+*Example names and numbers, drawn by the plugin's own button code.*
+
 It covers:
 
 - Claude Code sessions in the Claude desktop app
@@ -75,7 +79,9 @@ It reads the account in `~/.claude`. Select the key to choose another account, i
 
 Shows the weekly Codex limit of your ChatGPT plan and the day it resets. It refreshes the same way, by asking the Codex program inside the ChatGPT app. It doesn't cover message limits for ordinary ChatGPT chats.
 
-On plans that also have a 5-hour limit, both usage buttons show it above the weekly one, with the reset time of whichever is fuller.
+On plans that also have a 5-hour limit, both usage buttons show it above the weekly one, with the reset time of whichever is fuller:
+
+<img src="docs/images/usage.png" width="400" alt="Three usage buttons. The first shows a weekly limit at 41%. The others show a 5-hour limit above a weekly one.">
 
 ## Not covered
 
