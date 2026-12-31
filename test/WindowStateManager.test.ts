@@ -7,9 +7,9 @@ import type { ClaudeState, DeckItem } from '../src/services/desktopSessions';
 const item = (source: DeckItem['source'], id: string, claudeState: ClaudeState): DeckItem =>
   ({ id, source, claudeState, title: id, displayName: id, workstreamName: null });
 
-function setup(ghostty: DeckItem[] | Error = [], desktop: DeckItem[] | Error = []) {
+function setup(ghostty: DeckItem[] | Error = [], desktop: DeckItem[] | Error = [], openai: DeckItem[] | Error = []) {
   const s = {
-    ghostty, desktop,
+    ghostty, desktop, openai,
     focused: [] as string[], opened: [] as string[], shown: [] as string[][], reads: 0,
     gate: Promise.resolve(),
   };
@@ -21,6 +21,8 @@ function setup(ghostty: DeckItem[] | Error = [], desktop: DeckItem[] | Error = [
     } as unknown as ThemePickerClient,
     { getSessions: () => give(s.desktop) },
     async id => { s.opened.push(id); },
+    { getSessions: () => give(s.openai) },
+    async (id, kind) => { s.opened.push(`${kind}:${id}`); },
   );
   manager.addListener(c => s.shown.push(c.windows.map(w => w.id)));
   return { s, manager, ids: () => manager.getWindows().map(w => w.id) };
@@ -90,4 +92,15 @@ test('a press opens a desktop session and focuses a Ghostty window', async () =>
   await manager.focusWindow('d');
   await manager.focusWindow('g');
   assert.deepEqual([s.opened, s.focused], [['d'], ['g']]);
+});
+
+test('ChatGPT and Codex join the same list and open in their app', async () => {
+  const { s, manager, ids } = setup([item('ghostty', 'g', 'waiting')], [item('desktop', 'd', 'working')],
+    [{ ...item('openai', 'thread', 'asking'), openai: 'codex' }, { ...item('openai', 'chat', 'working'), openai: 'chatgpt' }]);
+  await manager.poll();
+  assert.deepEqual(ids(), ['thread', 'g', 'chat', 'd']);
+  await manager.focusWindow('chat');
+  await manager.focusWindow('thread');
+  assert.deepEqual(s.opened, ['chatgpt:chat', 'codex:thread']);
+  assert.deepEqual(s.focused, []);
 });

@@ -22,12 +22,13 @@ export function splitTitle(title: string): string[] {
   });
 }
 
-/** Draw a name above the icon in a button image */
-export function labelImage(svg: string, title: string): string {
-  const label = splitTitle(title).map((line, index) => {
+/** Draw a name above the icon in a button image, and any extra artwork over it */
+export function labelImage(svg: string, title: string, extra = ''): string {
+  const name = splitTitle(title).map((line, index) => {
     const y = 32 + index * 26;
     // A dark copy just behind keeps white text readable on the amber and green buttons
     return `${svgText(y + 1.5, 22, line, '#1F2937', 73.5)}\n${svgText(y, 22, line)}`;
   }).join('\n');
+  const label = [name, extra].filter(Boolean).join('\n');
   return `data:image/svg+xml,${encodeURIComponent(label ? svg.replace(/<\/svg>\s*$/, `${label}\n</svg>`) : svg)}`;
 }

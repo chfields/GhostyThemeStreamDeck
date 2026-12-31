@@ -13,6 +13,7 @@ import { WindowStateManager } from '../services/WindowStateManager';
 import { WorkstreamInfo } from '../services/ThemePickerClient';
 import { DeckItem } from '../services/desktopSessions';
 import { labelImage } from '../services/buttonLabel';
+import { openAiBadge, openAiLogo } from '../services/openaiLogo';
 
 // Map of action ID to assigned window index
 const buttonAssignments = new Map<string, number>();
@@ -157,7 +158,7 @@ export class GhosttyWindowAction extends SingletonAction {
       try {
         await stateManager.focusWindow(window.id);
         lastRenderedState.delete(actionId);
-        await this.draw(actionInstance, this.stateImage(window), '...');
+        await this.draw(actionInstance, this.stateImage(window), '...', window);
         setTimeout(async () => {
           if (stateManager) {
             await this.updateButton(actionInstance, buttonIndex, stateManager.getWindows());
@@ -424,16 +425,19 @@ export class GhosttyWindowAction extends SingletonAction {
     if (lastRenderedState.get(actionId) === stateKey) return;
     lastRenderedState.set(actionId, stateKey);
 
-    await this.draw(actionInstance, this.stateImage(window), displayName);
+    await this.draw(actionInstance, this.stateImage(window), displayName, window);
   }
 
   private stateImage(window: DeckItem): string {
+    // The usual waiting icon is a Claude mascot; ChatGPT and Codex show their logo there instead
+    if (window.openai && window.claudeState === 'waiting') return 'images/waiting-plain';
     return STATE_IMAGES[window.claudeState] || STATE_IMAGES.notRunning;
   }
 
   /** Draw a button: its icon with a name over it, in the same font as the project button */
-  private async draw(actionInstance: Action, image: string, title: string): Promise<void> {
-    await actionInstance.setImage(labelImage(iconSvg(image), title));
+  private async draw(actionInstance: Action, image: string, title: string, item?: DeckItem): Promise<void> {
+    const badge = item?.openai ? openAiBadge(item.openai, openAiLogo(), item.claudeState === 'waiting') : '';
+    await actionInstance.setImage(labelImage(iconSvg(image), title, badge));
   }
 }
 

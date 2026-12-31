@@ -1,18 +1,19 @@
 # Ghostty Theme Stream Deck Plugin
 
-Stream Deck plugin that shows what each Claude Code session is doing, in Ghostty windows and in the Claude desktop app, and switches to it when you press its button.
+Stream Deck plugin that shows what each Claude Code session is doing, in Ghostty windows and in the Claude desktop app, and switches to it when you press its button. ChatGPT chats and Codex threads from the ChatGPT desktop app are shown too.
 
 ## Requirements
 
 - macOS 11.0 or later
 - [GhosttyThemePicker](https://github.com/chfields/GhosttyThemePicker), running for Ghostty windows. Its hooks also spot questions in desktop sessions' replies, even while the app is closed.
 - The Claude desktop app, for desktop sessions
+- The ChatGPT desktop app, for ChatGPT chats and Codex threads
 - [Elgato Stream Deck](https://www.elgato.com/stream-deck) with Stream Deck software v6.0+
 - [Ghostty](https://ghostty.org/) terminal
 
 ## How It Works
 
-Buttons show Ghostty windows and Claude desktop sessions in one list. Either source works without the other.
+Buttons show Ghostty windows, Claude desktop sessions, ChatGPT chats and Codex threads in one list. Each source works without the others.
 
 - **Ghostty windows** come from the GhosttyThemePicker app over a local HTTP API (port 49876).
 - **Desktop sessions** are read from files Claude keeps on this Mac. The plugin never writes to them:
@@ -24,31 +25,49 @@ The files in the first and last folders are internal to Claude, so a Claude upda
 
 A desktop session has a button while it is running. If it stops while asking you something, it stays for up to 24 hours. Archived sessions are never shown.
 
+- **ChatGPT chats and Codex threads** are read from files the ChatGPT app keeps in `~/.codex`. The plugin never writes to them:
+  - `sqlite/codex.db`: titles, when each was last updated, and Codex threads with a turn in progress
+  - `.codex-global-state.sqlite`: when each ChatGPT chat started its latest answer
+  - `state_5.sqlite` and the thread logs it points to: whether a busy Codex thread has an open request
+
+These files are internal to the ChatGPT app, so an update could change them. If that happens, those buttons disappear and the others keep working.
+
+A chat or thread has a button while it is working or needs you, and for an hour after it finishes.
+
+- A new ChatGPT chat shows as "New chat" until its first answer finishes, because the app has no title for it before then.
+- A Codex thread shows as asking when it uses its permission or question tool. Other kinds of approval prompt may show as working.
+- Chats running on another device may not show until they finish.
+
 ### Button Display
 
 Sessions are assigned to buttons in this order:
 
-1. **Asking** - Claude asked a question or needs permission
-2. **Waiting** - Claude has finished and is ready for input
+1. **Asking** - It asked a question or needs permission
+2. **Waiting** - It has finished and is ready for input
 3. **Running** - Claude detected but state unknown
-4. **Working** - Claude is processing
+4. **Working** - It is processing
 5. **Not running** - Ghostty window with no Claude process
 
 Within a state, the most recently finished comes first.
 
 Each button shows:
 - A colored state indicator icon
-- The project/workstream name, or the desktop session's title
+- The project/workstream name, or the session's title
+- The OpenAI logo on ChatGPT chats and Codex threads, with a "Codex" label on threads. The logo is read from the installed ChatGPT app; without it there is a text label.
 
 ### Button Actions
 
-- **Press** - Focus the Ghostty window, or open the session in the Claude app
+- **Press** - Focus the Ghostty window, or open the session in the Claude or ChatGPT app
 
 ### Usage button
 
 Add a "Claude Usage" button to see weekly plan usage for all models and the day it resets. It refreshes every 10 minutes, or when pressed, by running `claude -p /usage`, which uses no tokens. If it says "not updated" or "no reading", check that Claude Code is signed in: run `claude`, then `/login`.
 
 It reads the account in `~/.claude`. Select the key to choose another account, if you keep one in a `~/.claude-…` folder with `CLAUDE_CONFIG_DIR`.
+
+### OpenAI usage button
+
+Add an "OpenAI Usage" button to see the weekly Codex limit of your ChatGPT plan and the day it resets. It refreshes every 10 minutes, or when pressed, by asking the Codex program inside the ChatGPT app, which signs in by itself. It doesn't cover message limits for ordinary ChatGPT chats.
 
 ### Project button
 

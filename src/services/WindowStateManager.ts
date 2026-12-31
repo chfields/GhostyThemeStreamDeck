@@ -2,6 +2,8 @@ import { ThemePickerClient, LaunchResponse, WorkstreamInfo, WorkstreamLaunchResp
 import { DesktopSessionClient } from './DesktopSessionClient';
 import { ClaudeState, DeckItem } from './desktopSessions';
 import { openDesktopSession } from './openDesktopSession';
+import { OpenAiSessionClient } from './OpenAiSessionClient';
+import { openOpenAiSession } from './openOpenAiSession';
 
 // Priority order for sorting windows (higher = more important = shown first)
 // Matches GhosttyThemePicker's ClaudeState enum order
@@ -20,7 +22,7 @@ export interface WindowStateChange {
 
 export type StateChangeListener = (change: WindowStateChange) => void;
 
-/** Tracks Ghostty windows and Claude desktop sessions as one list */
+/** Tracks Ghostty windows, Claude desktop sessions, ChatGPT chats and Codex threads as one list */
 export class WindowStateManager {
   private pollInterval: NodeJS.Timeout | null = null;
   private lastWindowsJson: string = '';
@@ -38,6 +40,8 @@ export class WindowStateManager {
     private readonly client: ThemePickerClient = new ThemePickerClient(),
     private readonly desktop: Pick<DesktopSessionClient, 'getSessions'> = new DesktopSessionClient(),
     private readonly openDesktop: (id: string) => Promise<void> = openDesktopSession,
+    private readonly openAi: Pick<OpenAiSessionClient, 'getSessions'> = new OpenAiSessionClient(),
+    private readonly openOpenAi: typeof openOpenAiSession = openOpenAiSession,
   ) {}
 
   /**
@@ -96,11 +100,15 @@ export class WindowStateManager {
   }
 
   /**
-   * Focus a Ghostty window, or open a desktop session in the Claude app
+   * Focus a Ghostty window, or open a session in the Claude or ChatGPT app
    */
   async focusWindow(windowId: string): Promise<void> {
-    if (this.getWindow(windowId)?.source === 'desktop') {
+    const window = this.getWindow(windowId);
+    if (window?.source === 'desktop') {
       return this.openDesktop(windowId);
+    }
+    if (window?.source === 'openai') {
+      return this.openOpenAi(windowId, window.openai);
     }
     await this.client.focusWindow(windowId);
   }
@@ -197,8 +205,8 @@ export class WindowStateManager {
   }
 
   /**
-   * Read both sources and notify listeners if anything shown has changed.
-   * A source that fails (e.g. GhosttyThemePicker is closed) counts as empty, leaving the other.
+   * Read every source and notify listeners if anything shown has changed.
+   * A source that fails (e.g. GhosttyThemePicker is closed) counts as empty, leaving the others.
    */
   async poll(): Promise<void> {
     if (this.pollInFlight) {
@@ -206,7 +214,7 @@ export class WindowStateManager {
     }
     this.pollInFlight = true;
     try {
-      const results = await Promise.allSettled([this.client.getWindows(), this.desktop.getSessions()]);
+      const results = await Promise.allSettled([this.client.getWindows(), this.desktop.getSessions(), this.openAi.getSessions()]);
       this.update(results.flatMap((result): DeckItem[] => result.status === 'fulfilled' ? result.value : []));
     } finally {
       this.pollInFlight = false;
