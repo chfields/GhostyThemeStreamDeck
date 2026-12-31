@@ -4,15 +4,17 @@
   "description": "Stream Deck plugin for Ghostty window management with Claude state indicators",
   "main": "com.chfields.ghostty-claude.sdPlugin/bin/plugin.js",
   "scripts": {
-    "build": "tsc",
-    "watch": "tsc --watch",
+    "build": "tsc && esbuild src/plugin.ts --bundle --platform=node --target=node20 --format=cjs --outfile=com.chfields.ghostty-claude.sdPlugin/bin/plugin.js",
+    "watch": "npm run build -- --watch",
     "link": "streamdeck link com.chfields.ghostty-claude.sdPlugin",
-    "dev": "npm run build && npm run link"
+    "dev": "npm run build && npm run link",
+    "test": "esbuild test/*.test.ts --bundle --platform=node --target=node20 --outdir=.test-build && node --test \".test-build/*.test.js\""
   },
   "author": "chfields",
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^20.0.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.0.0"
   },
   "dependencies": {
