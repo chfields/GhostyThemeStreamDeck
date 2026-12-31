@@ -53,12 +53,12 @@ Add as many as you like; 5 to 10 is typical. The plugin decides which session go
 | Working | Blue | It is working |
 | Not running | Gray | A Ghostty window without Claude |
 
-Within a state, the most recently finished comes first. Press a button to focus the Ghostty window, or open the session in the Claude or ChatGPT app.
+The Claude or OpenAI logo shows whose session it is. Within a state, the most recently finished comes first. Press a button to focus the Ghostty window, or open the session in the Claude or ChatGPT app.
 
 How long a session keeps its button:
 
 - **Claude desktop sessions:** while running. One that stops while asking you something stays for up to 24 hours. Archived sessions are never shown.
-- **ChatGPT chats and Codex threads:** while working or asking, and for an hour after finishing. They carry the OpenAI logo, and threads are also labeled "Codex".
+- **ChatGPT chats and Codex threads:** while working or asking, and for an hour after finishing. Threads are also labeled "Codex".
 
 ### Project
 

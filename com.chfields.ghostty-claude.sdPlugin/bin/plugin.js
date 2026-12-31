@@ -6383,6 +6383,9 @@ ${svgText(131, 13, text2, "#FFFFFF", x)}`;
   return `${large ? drawLogo(logo, 50, 84, 44) : drawLogo(logo, 9, 105, 30)}${kind === "codex" ? `
 ${label("Codex", 115)}` : ""}`;
 }
+function claudeBadge(state, logo) {
+  return logo && state !== "waiting" && state !== "notRunning" ? drawLogo(logo, 6, 102, 36) : "";
+}
 function whiten(png) {
   try {
     if (png.toString("latin1", 1, 4) !== "PNG") return null;
@@ -6744,7 +6747,7 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
   }
   /** Draw a button: its icon with a name over it, in the same font as the project button */
   async draw(actionInstance, image, title, item) {
-    const badge = item?.openai ? openAiBadge(item.openai, openAiLogo(), item.claudeState === "waiting") : "";
+    const badge = !item ? "" : item.openai ? openAiBadge(item.openai, openAiLogo(), item.claudeState === "waiting") : claudeBadge(item.claudeState, claudeLogo());
     await actionInstance.setImage(labelImage(iconSvg(image), title, badge));
   }
 };
