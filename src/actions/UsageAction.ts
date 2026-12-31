@@ -3,6 +3,7 @@ import streamDeck, {
 } from '@elgato/streamdeck';
 import { claudeLogo } from '../services/appLogos';
 import { detectAccounts } from '../services/detect';
+import { openUsagePage } from '../services/openUsagePage';
 import { PlanUsage, readUsage, usageImage } from '../services/planUsage';
 
 type UsageSettings = {
@@ -19,7 +20,7 @@ type ButtonState = {
 
 const REFRESH_MS = 10 * 60 * 1000;
 
-/** Shows weekly plan usage. Refreshes every 10 minutes, or when pressed. */
+/** Shows weekly plan usage. Refreshes every 10 minutes. Pressing it refreshes and opens the Claude app's usage page. */
 @action({ UUID: 'com.chfields.ghostty-claude.usage' })
 export class UsageAction extends SingletonAction<UsageSettings> {
   private buttons = new Map<string, ButtonState>();
@@ -43,7 +44,14 @@ export class UsageAction extends SingletonAction<UsageSettings> {
   }
 
   override async onKeyDown(ev: KeyDownEvent<UsageSettings>): Promise<void> {
-    await this.refresh(ev.action);
+    const refreshed = this.refresh(ev.action);
+    try {
+      await openUsagePage('claude');
+    } catch (error) {
+      streamDeck.logger.error('Could not open the usage page:', error);
+      await ev.action.showAlert();
+    }
+    await refreshed;
   }
 
   /** Changed in the settings screen */

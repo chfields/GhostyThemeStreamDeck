@@ -6894,6 +6894,16 @@ function readOpenAiUsage(program = CODEX, timeoutMs = 2e4) {
   });
 }
 
+// src/services/openUsagePage.ts
+var PAGES = {
+  claude: "claude://claude.ai/settings/usage",
+  // ChatGPT has no link to its usage page; Usage & billing is in the list beside this one
+  openai: "codex://settings/account"
+};
+async function openUsagePage(app, open2 = openUrl) {
+  await open2(PAGES[app]);
+}
+
 // src/services/planUsage.ts
 var import_node_child_process6 = require("node:child_process");
 var fs8 = __toESM(require("node:fs"));
@@ -6974,8 +6984,15 @@ var OpenAiUsageAction = class extends (_a2 = SingletonAction) {
       this.timer = null;
     }
   }
-  async onKeyDown(_ev) {
-    await this.refresh();
+  async onKeyDown(ev) {
+    const refreshed = this.refresh();
+    try {
+      await openUsagePage("openai");
+    } catch (error) {
+      streamDeck.logger.error("Could not open the usage page:", error);
+      await ev.action.showAlert();
+    }
+    await refreshed;
   }
   /** There is one ChatGPT sign-in, so every button shows the same reading */
   refresh() {
@@ -7292,7 +7309,14 @@ var UsageAction = class extends (_a4 = SingletonAction) {
     this.buttons.delete(ev.action.id);
   }
   async onKeyDown(ev) {
-    await this.refresh(ev.action);
+    const refreshed = this.refresh(ev.action);
+    try {
+      await openUsagePage("claude");
+    } catch (error) {
+      streamDeck.logger.error("Could not open the usage page:", error);
+      await ev.action.showAlert();
+    }
+    await refreshed;
   }
   /** Changed in the settings screen */
   async onDidReceiveSettings(ev) {
