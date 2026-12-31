@@ -2,32 +2,35 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Claude Project</title>
+  <title>Project</title>
   <link rel="stylesheet" href="settings.css">
 </head>
 <body>
   <div class="row"><label for="project">Project</label><select id="project"></select></div>
-  <p id="empty" hidden>No projects found. One is listed once you approve a folder for it on this Mac. You can also enter one below.</p>
+  <p id="empty" hidden>No projects found. A Claude project is listed once you approve a folder for it on this Mac, and a ChatGPT one once the ChatGPT app has shown it. You can also enter one below.</p>
   <div class="row"><label for="name">Name</label><input id="name" maxlength="40" placeholder="Up to 11 characters fit"></div>
   <div class="row other" hidden><label for="url">Web address</label><input id="url" placeholder="https://claude.ai/code/project/…"></div>
-  <p id="badUrl" class="problem" hidden>That isn't a project address. Open the project on claude.ai and copy its address.</p>
-  <div class="row other" hidden><label for="folder">Folder</label><input id="folder" placeholder="Full path, or blank if it only runs in the cloud"></div>
+  <p id="badUrl" class="problem" hidden>That isn't a project address. Open the project on claude.ai or chatgpt.com and copy its address.</p>
+  <div class="row other" id="folderRow" hidden><label for="folder">Folder</label><input id="folder" placeholder="Full path, or blank if it only runs in the cloud"></div>
   <script src="settings.js"></script>
   <script>
     const el = id => document.getElementById(id);
     const OTHER = 'other';
+    const CLAUDE = /^https:\/\/claude\.ai\/code\/project\/chan_\w{6,120}([/?#]|$)/;
+    const CHATGPT = /^https:\/\/chatgpt\.com\/g\/g-p-[0-9a-f]{32}([-/?#]|$)/;
     let projects = [];
     let enteringOther = false;
 
     const page = startSettings((settings, detected) => {
       projects = detected?.projects ?? [];
-      const match = projects.findIndex(p => p.url === settings.url && p.folder === settings.folder);
+      const match = projects.findIndex(p => p.url === settings.url && p.folder === (settings.folder || ''));
       if (detected && match < 0 && (settings.url || settings.folder)) enteringOther = true;
       const selected = enteringOther ? OTHER : match >= 0 ? String(match) : '';
       const repeated = name => projects.filter(p => p.name === name).length > 1;
       fillSelect(el('project'), [
         ...(selected === '' ? [['', detected ? 'Choose a project…' : 'Looking for projects…']] : []),
-        ...projects.map((p, i) => [String(i), repeated(p.name) ? `${p.name} (${p.folder})` : p.name]),
+        ...projects.map((p, i) => [String(i), CHATGPT.test(p.url) ? `${p.name} (ChatGPT)`
+          : repeated(p.name) ? `${p.name} (${p.folder})` : p.name]),
         [OTHER, 'Another project…'],
       ], selected);
       el('empty').hidden = !detected || projects.length > 0;
@@ -40,7 +43,8 @@
     function showOther() {
       for (const row of document.querySelectorAll('.other')) row.hidden = !enteringOther;
       const url = el('url').value.trim();
-      el('badUrl').hidden = !enteringOther || url === '' || /^https:\/\/claude\.ai\/code\/project\/chan_\w{6,120}([/?#]|$)/.test(url);
+      el('badUrl').hidden = !enteringOther || url === '' || CLAUDE.test(url) || CHATGPT.test(url);
+      if (CHATGPT.test(url)) el('folderRow').hidden = true; // only Claude projects are matched by folder
     }
 
     el('project').onchange = ({ target }) => {

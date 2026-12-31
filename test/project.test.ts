@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isNewButton, openProject, projectImage, summarizeProject } from '../src/services/project';
+import { chatGptProjectId, isNewButton, openProject, projectImage, summarizeProject } from '../src/services/project';
 import { buildDesktopItems, ClaudeState, DeckItem, DesktopRecord, LiveSession } from '../src/services/desktopSessions';
 
 const item = (id: string, claudeState: ClaudeState, projectFolder?: string): DeckItem =>
@@ -86,4 +86,21 @@ test('the logo sits in the folder, beside the count when there is one', () => {
   const busy = svg('My App', { state: 'working', count: 3, askingId: null }, logo);
   assert.match(empty, /class="folder"[\s\S]*<image x="56"[^>]*AAA/);
   assert.match(busy, /class="folder"[\s\S]*<image x="40"[^>]*AAA[\s\S]*x="89"[^>]*>3</);
+});
+
+test('recognizes a ChatGPT project address, with or without its name in it', () => {
+  const id = `g-p-${'a1'.repeat(16)}`;
+  for (const end of ['', '/project', '-my-trips/project', '/project?tab=chats', '/c/123']) {
+    assert.equal(chatGptProjectId(`https://chatgpt.com/g/${id}${end}`), id);
+  }
+  for (const bad of [undefined, '', 'https://chatgpt.com/g/g-abc', `https://evil.com/g/${id}`, 'https://claude.ai/code/project/chan_01AbCdEfGh']) {
+    assert.equal(chatGptProjectId(bad), undefined);
+  }
+});
+
+test('a ChatGPT project counts the chats that belong to it', () => {
+  const items = [item('a', 'waiting'), item('b', 'working'), item('c', 'asking')];
+  assert.deepEqual(summarizeProject(items, new Set(['a', 'b'])), { state: 'waiting', count: 2, askingId: null });
+  assert.deepEqual(summarizeProject(items, new Set(['b', 'c'])), { state: 'asking', count: 2, askingId: 'c' });
+  assert.match(svg('Trips', summarizeProject(items, new Set()), null, 'no recent chats'), />no recent chats</);
 });

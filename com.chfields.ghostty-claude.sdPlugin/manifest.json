@@ -71,14 +71,14 @@
     },
     {
       "Icon": "images/action",
-      "Name": "Claude Project",
+      "Name": "Project",
       "States": [
         {
           "Image": "images/project",
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Shows what a Claude Project's sessions on this Mac are doing. Press to open the one asking, or the project.",
+      "Tooltip": "Shows what a Claude or ChatGPT project's sessions are doing. Press to open the one asking, or the project.",
       "UUID": "com.chfields.ghostty-claude.project",
       "PropertyInspectorPath": "ui/project.html",
       "SupportedInMultiActions": false,

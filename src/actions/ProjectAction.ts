@@ -1,27 +1,35 @@
 import streamDeck, {
   action, Action, DidReceiveSettingsEvent, KeyDownEvent, SendToPluginEvent, SingletonAction, WillAppearEvent, WillDisappearEvent,
 } from '@elgato/streamdeck';
-import { claudeLogo } from '../services/appLogos';
+import { claudeLogo, openAiLogo } from '../services/appLogos';
 import { DesktopSessionClient } from '../services/DesktopSessionClient';
-import { detectProjects, pickUnused } from '../services/detect';
-import { openDesktopSession } from '../services/openDesktopSession';
-import { isNewButton, openProject, projectImage, summarizeProject } from '../services/project';
+import { DetectedProject, detectProjects, pickUnused } from '../services/detect';
+import { OpenAiProjects } from '../services/OpenAiProjects';
+import { OpenAiSessionClient } from '../services/OpenAiSessionClient';
+import { openDesktopSession, openUrl } from '../services/openDesktopSession';
+import { openOpenAiSession } from '../services/openOpenAiSession';
+import { chatGptProjectId, isNewButton, openProject, projectImage, summarizeProject } from '../services/project';
 
 type ProjectSettings = {
   /** Label on the button */
   name?: string;
   /** Folder the project works in on this Mac */
   folder?: string;
-  /** The project's claude.ai address */
+  /** The project's claude.ai or chatgpt.com address */
   url?: string;
 };
 
 const POLL_MS = 1000;
 
-/** Shows what a Claude Project's sessions on this Mac are doing, and opens the one asking, or the project */
+/**
+ * Shows what a project's sessions on this Mac are doing, and opens the one asking. With none asking, it
+ * opens a Claude Project, or a ChatGPT project's latest chat.
+ */
 @action({ UUID: 'com.chfields.ghostty-claude.project' })
 export class ProjectAction extends SingletonAction<ProjectSettings> {
   private readonly sessions = new DesktopSessionClient();
+  private readonly openAiSessions = new OpenAiSessionClient();
+  private readonly openAiProjects = new OpenAiProjects();
   private buttons = new Map<string, { button: Action; settings: ProjectSettings; shown: string }>();
   private timer: NodeJS.Timeout | null = null;
   private polling = false;
@@ -42,7 +50,7 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
 
   /** The settings screen has opened and wants the list of projects */
   override async onSendToPlugin(ev: SendToPluginEvent<object, ProjectSettings>): Promise<void> {
-    await ev.action.sendToPropertyInspector({ projects: await detectProjects() });
+    await ev.action.sendToPropertyInspector({ projects: await this.detectAll() });
   }
 
   override onWillDisappear(ev: WillDisappearEvent<ProjectSettings>): void {
@@ -55,7 +63,9 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
 
   override async onKeyDown(ev: KeyDownEvent<ProjectSettings>): Promise<void> {
     const { folder, url } = ev.payload.settings;
+    const chatGptId = chatGptProjectId(url);
     try {
+      if (chatGptId) return await this.openChatGptProject(chatGptId);
       const { askingId } = summarizeProject(await this.sessions.getSessions(), folder ?? '');
       await (askingId ? openDesktopSession(askingId) : openProject(url));
     } catch (err) {
@@ -64,11 +74,23 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
     }
   }
 
+  private async openChatGptProject(id: string): Promise<void> {
+    const chats = (await this.openAiProjects.chats()).filter(chat => chat.project === id);
+    const { askingId } = summarizeProject(await this.openAiSessions.getSessions(), new Set(chats.map(chat => chat.id)));
+    const chat = chats.find(each => each.id === askingId) ?? chats[0];
+    // The app has no link for a project, only for the chats in it
+    await (chat ? openOpenAiSession(chat.id, chat.kind) : openUrl(`https://chatgpt.com/g/${id}/project`));
+  }
+
+  private async detectAll(): Promise<DetectedProject[]> {
+    return [...await detectProjects(), ...await this.openAiProjects.list()];
+  }
+
   /** Set a newly added button to a project that isn't on another button on this page */
   private async pickProject(button: Action): Promise<void> {
     const entry = this.buttons.get(button.id);
     if (!entry || !isNewButton(entry.settings)) return;
-    const projects = await detectProjects();
+    const projects = await this.detectAll();
     // Nothing below waits before the choice is stored, so two new buttons can't pick the same one
     const project = pickUnused(projects, [...this.buttons.values()].map(other => other.settings));
     if (!project || !isNewButton(entry.settings)) return;
@@ -80,11 +102,22 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
     if (this.polling) return;
     this.polling = true;
     try {
-      const items = await this.sessions.getSessions();
+      // Read once for all buttons, and only what they need
+      const claude = once(() => this.sessions.getSessions());
+      const chatGpt = once(() => Promise.all([this.openAiSessions.getSessions(), this.openAiProjects.chats()]));
+      const summarize = async (folder: string, chatGptId?: string) => {
+        if (!chatGptId) return summarizeProject(await claude(), folder);
+        const [items, chats] = await chatGpt();
+        return summarizeProject(items, new Set(chats.filter(chat => chat.project === chatGptId).map(chat => chat.id)));
+      };
       // Settled separately, so a problem with one button can't stop the others updating
       const results = await Promise.allSettled([...this.buttons.values()].map(async entry => {
-        const { name, folder } = entry.settings;
-        const image = projectImage(name || 'Project', summarizeProject(items, folder ?? ''), claudeLogo());
+        const { name, folder, url } = entry.settings;
+        const chatGptId = chatGptProjectId(url);
+        const summary = await summarize(folder ?? '', chatGptId);
+        const image = chatGptId
+          ? projectImage(name || 'Project', summary, openAiLogo(), 'no recent chats')
+          : projectImage(name || 'Project', summary, claudeLogo());
         if (image !== entry.shown) {
           await entry.button.setImage(image);
           entry.shown = image;
@@ -98,4 +131,9 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
       this.polling = false;
     }
   }
+}
+
+function once<T>(read: () => Promise<T>): () => Promise<T> {
+  let result: Promise<T> | undefined;
+  return () => result ??= read();
 }

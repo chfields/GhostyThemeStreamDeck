@@ -3,6 +3,7 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
+import { CachedRead, query } from './appDatabase';
 import { DeckItem } from './desktopSessions';
 import { buildOpenAiItems, isAskingUser, OpenAiData, OpenAiRecord } from './openaiSessions';
 import { OPENAI_ID } from './openOpenAiSession';
@@ -10,9 +11,6 @@ import { OPENAI_ID } from './openOpenAiSession';
 const EMPTY: OpenAiData = { records: [], activeThreads: [], startedChats: [] };
 /** How much of the end of a thread's log to search for an open request */
 const LOG_TAIL_BYTES = 512 * 1024;
-const RETRY_MS = 5000;
-/** Failed reads in a row before what was last read is no longer shown */
-const MAX_FAILURES = 3;
 
 // These entries also hold tokens, so only the chat's id and the expiry time are taken
 const STARTED_SQL = `select json_group_array(json_object('id', json_extract(entry.key, '$[1]'), 'expiresMs', json_extract(entry.value, '$.expiresAtMs')))
@@ -26,43 +24,22 @@ export class OpenAiSessionClient {
   private readonly dir: string;
   private readonly catalogDb: string;
   private readonly settingsDb: string;
-  private data = EMPTY;
-  /** Which state of the files `data` came from */
-  private version = '';
-  private failures = 0;
-  private retryAtMs = 0;
+  private readonly data: CachedRead<OpenAiData>;
   private logs = new Map<string, { file: string; size: number; asking: boolean }>();
 
   constructor(homeDir: string = os.homedir(), private readonly appIsRunning: () => Promise<boolean> = chatGptIsRunning) {
     this.dir = path.join(homeDir, '.codex');
     this.catalogDb = path.join(this.dir, 'sqlite', 'codex.db');
     this.settingsDb = path.join(this.dir, '.codex-global-state.sqlite');
+    this.data = new CachedRead([this.catalogDb, this.settingsDb], nowMs => this.queryData(nowMs), EMPTY);
   }
 
   async getSessions(nowMs: number = Date.now()): Promise<DeckItem[]> {
-    const data = await this.readData(nowMs);
+    const data = await this.data.get(nowMs);
     const mayBeBusy = buildOpenAiItems(data, new Set(), true, nowMs).some(item => item.claudeState === 'working');
     const running = mayBeBusy && await this.appIsRunning();
     const asking = running ? await this.readAsking(data.activeThreads.map(thread => thread.id)) : new Set<string>();
     return buildOpenAiItems(data, asking, running, nowMs);
-  }
-
-  /** Queries only when a file has changed, since this runs every second */
-  private async readData(nowMs: number): Promise<OpenAiData> {
-    const version = (await Promise.all([this.catalogDb, this.settingsDb].flatMap(db => [db, `${db}-wal`]).map(stamp))).join();
-    if (this.version === version || nowMs < this.retryAtMs) return this.data;
-    try {
-      this.data = await this.queryData(nowMs);
-      this.version = version;
-      this.failures = 0;
-      this.retryAtMs = 0;
-    } catch {
-      // Usually the app was busy writing, so keep what is shown and try again shortly. If it keeps
-      // failing, the app isn't installed or an update changed its files.
-      if (++this.failures > MAX_FAILURES) this.data = EMPTY;
-      this.retryAtMs = nowMs + RETRY_MS;
-    }
-    return this.data;
   }
 
   private async queryData(nowMs: number): Promise<OpenAiData> {
@@ -103,18 +80,6 @@ export class OpenAiSessionClient {
   }
 }
 
-/** Runs a query whose one result is a JSON list */
-async function query(db: string, sql: string): Promise<unknown[]> {
-  // The app's databases can't be opened read-only without their -wal file, which goes when the app
-  // quits. Nothing is writing then, so the file can be read as unchanging.
-  const mode = await stamp(`${db}-wal`) === '-' ? 'immutable=1' : 'mode=ro';
-  // Stream Deck's Node has no SQLite, but macOS includes the command
-  const { stdout } = await promisify(execFile)('/usr/bin/sqlite3',
-    ['-readonly', '-cmd', '.timeout 500', `file:${encodeURI(db).replace(/[?#]/g, encodeURIComponent)}?${mode}`, sql],
-    { timeout: 1500, maxBuffer: 16 * 1024 * 1024 });
-  return JSON.parse(stdout) as unknown[];
-}
-
 async function readEnd(file: string, size: number): Promise<string> {
   const start = Math.max(0, size - LOG_TAIL_BYTES);
   const handle = await fs.open(file);
@@ -123,15 +88,6 @@ async function readEnd(file: string, size: number): Promise<string> {
     return buffer.toString('utf-8', 0, bytesRead);
   } finally {
     await handle.close();
-  }
-}
-
-async function stamp(file: string): Promise<string> {
-  try {
-    const { mtimeMs, size } = await fs.stat(file);
-    return `${mtimeMs}:${size}`;
-  } catch {
-    return '-';
   }
 }
 
