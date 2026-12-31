@@ -6354,22 +6354,27 @@ var fs6 = __toESM(require("node:fs"));
 var zlib = __toESM(require("node:zlib"));
 var OPENAI_FILE = "/Applications/ChatGPT.app/Contents/Resources/chatgptTemplate@2x.png";
 var CLAUDE_FILE = "/Applications/Claude.app/Contents/Resources/TrayIconTemplate@3x.png";
+var CODEX_FILE = "/Applications/ChatGPT.app/Contents/Resources/icon-codex-dark-color.png";
 var loaded = /* @__PURE__ */ new Map();
-var openAiLogo = () => appLogo(OPENAI_FILE);
-var claudeLogo = () => appLogo(CLAUDE_FILE);
-function appLogo(file) {
+var openAiLogo = () => appLogo(OPENAI_FILE, recolor);
+var claudeLogo = () => appLogo(CLAUDE_FILE, recolor);
+var codexLogo = () => appLogo(CODEX_FILE, (png) => cutOutCodex(png, 88));
+function appLogo(file, prepare) {
   let logo = loaded.get(file);
   if (logo === void 0) {
     logo = null;
     try {
-      const dark = fs6.readFileSync(file);
-      const white = whiten(dark);
-      if (white) logo = { white: address(white), dark: address(dark) };
+      const images = prepare(fs6.readFileSync(file));
+      if (images) logo = { white: address(images.white), dark: address(images.dark) };
     } catch {
     }
     loaded.set(file, logo);
   }
   return logo;
+}
+function recolor(dark) {
+  const white = whiten(dark);
+  return white && { white, dark };
 }
 function drawLogo(logo, x, y, size) {
   const image = (href, offset) => `<image x="${x + offset}" y="${y + offset}" width="${size}" height="${size}" xlink:href="${href}" xmlns:xlink="http://www.w3.org/1999/xlink"/>`;
@@ -6380,13 +6385,54 @@ function openAiBadge(kind, logo, large = false) {
   const label = (text2, x) => `${svgText(132.5, 13, text2, "#1F2937", x + 1.5)}
 ${svgText(131, 13, text2, "#FFFFFF", x)}`;
   if (!logo) return kind === "codex" ? label("Codex", 28) : label("GPT", 24);
-  return `${large ? drawLogo(logo, 50, 84, 44) : drawLogo(logo, 9, 105, 30)}${kind === "codex" ? `
-${label("Codex", 115)}` : ""}`;
+  return large ? drawLogo(logo, 50, 84, 44) : drawLogo(logo, 9, 105, 30);
 }
-function claudeBadge(state, logo) {
-  return logo && state !== "waiting" && state !== "notRunning" ? drawLogo(logo, 6, 102, 36) : "";
+var MASCOT = "M8 0h52v8h8v8h-8v8h-2v8h-6v-8h-4v8h-6v-8H26v8h-6v-8h-4v8h-6v-8h-2v-8H0V8h8z M20 4h4v6h-4z M44 4h4v6h-4z";
+function claudeCodeBadge(state) {
+  if (state === "waiting" || state === "notRunning") return "";
+  const mascot = (fill, x, y) => `<path class="mascot" d="${MASCOT}" fill="${fill}" fill-rule="evenodd" transform="translate(${x} ${y}) scale(0.5)"/>`;
+  return `${mascot("#1F2937", 9.5, 115.5)}
+${mascot("#FFFFFF", 8, 114)}`;
 }
 function whiten(png) {
+  const image = decode(png);
+  return image && encode(image.width, image.height, WHITE, (at) => image.rgba[at * 4 + 3]);
+}
+function cutOutCodex(png, size) {
+  const image = decode(png);
+  if (!image) return null;
+  const { width, height, rgba } = image;
+  const ramp = (value, from, to) => Math.min(1, Math.max(0, (value - from) / (to - from)));
+  const colored = (x, y) => {
+    const at = (y * width + x) * 4;
+    return ramp(rgba[at + 2] - Math.min(rgba[at], rgba[at + 1]), 30, 60) * (rgba[at + 3] / 255);
+  };
+  let [left, top, right, bottom] = [width, height, -1, -1];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (colored(x, y) <= 0.5) continue;
+      [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x), Math.max(bottom, y)];
+    }
+  }
+  if (right < 0) return null;
+  const step = Math.max(right - left + 1, bottom - top + 1) / size;
+  const alpha = new Uint8Array(size * size);
+  for (let at = 0; at < alpha.length; at++) {
+    const [column, row] = [at % size, Math.floor(at / size)];
+    let [sum, count] = [0, 0];
+    for (let y = Math.floor(top + row * step); y < top + (row + 1) * step; y++) {
+      for (let x = Math.floor(left + column * step); x < left + (column + 1) * step; x++) {
+        count++;
+        if (x < width && y < height) sum += colored(x, y);
+      }
+    }
+    alpha[at] = Math.round(255 * sum / count);
+  }
+  return { white: encode(size, size, WHITE, (at) => alpha[at]), dark: encode(size, size, DARK, (at) => alpha[at]) };
+}
+var WHITE = [255, 255, 255];
+var DARK = [31, 41, 55];
+function decode(png) {
   try {
     if (png.toString("latin1", 1, 4) !== "PNG") return null;
     const width = png.readUInt32BE(16);
@@ -6397,29 +6443,59 @@ function whiten(png) {
       if (png.toString("latin1", at + 4, at + 8) === "IDAT") parts.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
     }
     const raw = zlib.inflateSync(Buffer.concat(parts));
-    const stride = width * 4 + 1;
-    const out = Buffer.alloc(stride * height, 255);
+    const stride = width * 4;
+    const rgba = Buffer.alloc(stride * height);
     for (let row = 0; row < height; row++) {
-      const start = row * stride;
-      const filter = raw[start];
-      out[start] = 0;
-      for (let i = start + 4; i < start + stride; i += 4) {
-        const left = i - start > 4 ? out[i - 4] : 0;
-        const up = row > 0 ? out[i - stride] : 0;
-        const upLeft = row > 0 && i - start > 4 ? out[i - stride - 4] : 0;
-        const add = [0, left, up, left + up >> 1, paeth(left, up, upLeft)][filter];
-        if (add === void 0) return null;
-        out[i] = raw[i] + add & 255;
+      const from = row * (stride + 1);
+      const to = row * stride;
+      for (let i = 0; i < stride; i++) {
+        const left = i >= 4 ? rgba[to + i - 4] : 0;
+        const up = row > 0 ? rgba[to + i - stride] : 0;
+        const upLeft = row > 0 && i >= 4 ? rgba[to + i - stride - 4] : 0;
+        let add;
+        switch (raw[from]) {
+          case 0:
+            add = 0;
+            break;
+          case 1:
+            add = left;
+            break;
+          case 2:
+            add = up;
+            break;
+          case 3:
+            add = left + up >> 1;
+            break;
+          case 4:
+            add = paeth(left, up, upLeft);
+            break;
+          default:
+            return null;
+        }
+        rgba[to + i] = raw[from + 1 + i] + add & 255;
       }
     }
-    return Buffer.concat([png.subarray(0, 33), chunk("IDAT", zlib.deflateSync(out)), chunk("IEND", Buffer.alloc(0))]);
+    return { width, height, rgba };
   } catch {
     return null;
   }
 }
+function encode(width, height, color, alpha) {
+  const rows = Buffer.alloc((width * 4 + 1) * height);
+  for (let at = 0; at < width * height; at++) {
+    rows.set([...color, alpha(at)], at * 4 + Math.floor(at / width) + 1);
+  }
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", head), chunk("IDAT", zlib.deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
 function paeth(left, up, upLeft) {
   const estimate = left + up - upLeft;
-  const [a, b, c] = [left, up, upLeft].map((value) => Math.abs(estimate - value));
+  const a = Math.abs(estimate - left);
+  const b = Math.abs(estimate - up);
+  const c = Math.abs(estimate - upLeft);
   return a <= b && a <= c ? left : b <= c ? up : upLeft;
 }
 function chunk(type, data) {
@@ -6747,7 +6823,7 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
   }
   /** Draw a button: its icon with a name over it, in the same font as the project button */
   async draw(actionInstance, image, title, item) {
-    const badge = !item ? "" : item.openai ? openAiBadge(item.openai, openAiLogo(), item.claudeState === "waiting") : claudeBadge(item.claudeState, claudeLogo());
+    const badge = !item ? "" : item.openai ? openAiBadge(item.openai, item.openai === "codex" ? codexLogo() : openAiLogo(), item.claudeState === "waiting") : claudeCodeBadge(item.claudeState);
     await actionInstance.setImage(labelImage(iconSvg(image), title, badge));
   }
 };
