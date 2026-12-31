@@ -24,6 +24,11 @@ export function summarizeProject(items: DeckItem[], folder: string): ProjectSumm
   };
 }
 
+/** Whether a button has never been set up. Fields cleared by hand are empty, not missing, so those don't count. */
+export function isNewButton({ name, folder, url }: { name?: string; folder?: string; url?: string }): boolean {
+  return name === undefined && folder === undefined && url === undefined;
+}
+
 /** The id in a project's claude.ai address, or undefined if it isn't one */
 export function projectId(address: string | undefined): string | undefined {
   return address?.trim().match(/^https:\/\/claude\.ai\/code\/project\/(chan_\w{6,120})(?:[/?#]|$)/)?.[1];
@@ -47,7 +52,8 @@ const MAX_NAME = 11;
 
 /** A folder coloured by state, so it isn't mistaken for a single session's button */
 export function projectImage(name: string, { state, count }: ProjectSummary): string {
-  const label = name.length > MAX_NAME ? `${name.slice(0, MAX_NAME - 1)}…` : name;
+  const letters = [...name]; // whole characters, so an emoji is never cut in half
+  const label = letters.length > MAX_NAME ? `${letters.slice(0, MAX_NAME - 1).join('')}…` : name;
   const text = (y: number, size: number, content: string, fill = '#FFFFFF') =>
     `<text x="72" y="${y}" font-family="Helvetica, Arial" font-size="${size}" font-weight="bold" fill="${fill}" text-anchor="middle">${escapeXml(content)}</text>`;
   const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-state="${state ?? 'none'}">

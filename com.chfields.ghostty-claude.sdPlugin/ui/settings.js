@@ -18,6 +18,8 @@ function startSettings(render) {
     socket = new WebSocket(`ws://127.0.0.1:${port}`);
     socket.onopen = () => {
       send({ event: registerEvent, uuid });
+      // The plugin may have set up a new button since this page was given its settings
+      send({ event: 'getSettings', context: uuid });
       send({ event: 'sendToPlugin', action, context: uuid, payload: { request: 'detect' } });
     };
     socket.onmessage = ({ data }) => {

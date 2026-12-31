@@ -4,7 +4,7 @@ import streamDeck, {
 import { DesktopSessionClient } from '../services/DesktopSessionClient';
 import { detectProjects, pickUnused } from '../services/detect';
 import { openDesktopSession } from '../services/openDesktopSession';
-import { openProject, projectImage, summarizeProject } from '../services/project';
+import { isNewButton, openProject, projectImage, summarizeProject } from '../services/project';
 
 type ProjectSettings = {
   /** Label on the button */
@@ -63,15 +63,14 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
     }
   }
 
-  /** Set a newly added button to a project that isn't on another button yet */
+  /** Set a newly added button to a project that isn't on another button on this page */
   private async pickProject(button: Action): Promise<void> {
-    const isNew = ({ name, folder, url }: ProjectSettings) => !name && !folder && !url;
     const entry = this.buttons.get(button.id);
-    if (!entry || !isNew(entry.settings)) return;
+    if (!entry || !isNewButton(entry.settings)) return;
     const projects = await detectProjects();
     // Nothing below waits before the choice is stored, so two new buttons can't pick the same one
     const project = pickUnused(projects, [...this.buttons.values()].map(other => other.settings));
-    if (!project || !isNew(entry.settings)) return;
+    if (!project || !isNewButton(entry.settings)) return;
     entry.settings = { ...project };
     await button.setSettings(entry.settings);
   }
@@ -81,14 +80,17 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
     this.polling = true;
     try {
       const items = await this.sessions.getSessions();
-      for (const entry of this.buttons.values()) {
+      // Settled separately, so a problem with one button can't stop the others updating
+      const results = await Promise.allSettled([...this.buttons.values()].map(async entry => {
         const { name, folder } = entry.settings;
         const image = projectImage(name || 'Project', summarizeProject(items, folder ?? ''));
         if (image !== entry.shown) {
-          entry.shown = image;
           await entry.button.setImage(image);
+          entry.shown = image;
         }
-      }
+      }));
+      const failed = results.find(result => result.status === 'rejected');
+      if (failed) throw failed.reason;
     } catch (err) {
       streamDeck.logger.warn(`Could not update project buttons: ${err}`);
     } finally {

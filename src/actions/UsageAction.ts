@@ -70,6 +70,7 @@ export class UsageAction extends SingletonAction<UsageSettings> {
         configDir = state.configDir;
         usage = await readUsage(configDir);
       } while (state.configDir !== configDir); // the account was changed during the read
+      if (this.buttons.get(button.id) !== state) return; // the button went away, or came back afresh
       if (!usage) streamDeck.logger.warn('Could not read plan usage; is Claude Code signed in?');
       state.last = usage ?? state.last;
       await button.setImage(usageImage(state.last, !usage && state.last !== null));

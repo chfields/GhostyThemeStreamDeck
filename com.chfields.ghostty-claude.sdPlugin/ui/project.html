@@ -26,7 +26,7 @@
       const selected = enteringOther ? OTHER : match >= 0 ? String(match) : '';
       const repeated = name => projects.filter(p => p.name === name).length > 1;
       fillSelect(el('project'), [
-        ['', detected ? 'Choose a project…' : 'Looking for projects…'],
+        ...(selected === '' ? [['', detected ? 'Choose a project…' : 'Looking for projects…']] : []),
         ...projects.map((p, i) => [String(i), repeated(p.name) ? `${p.name} (${p.folder})` : p.name]),
         [OTHER, 'Another project…'],
       ], selected);
@@ -45,11 +45,10 @@
 
     el('project').onchange = ({ target }) => {
       enteringOther = target.value === OTHER;
-      const project = projects[target.value];
-      if (project) {
-        page.save({ name: project.name, url: project.url, folder: project.folder });
-        for (const key of ['name', 'url', 'folder']) el(key).value = project[key];
-      }
+      // For another project, start blank rather than keep the last one's name and folder
+      const { name, url, folder } = projects[target.value] ?? { name: '', url: '', folder: '' };
+      page.save({ name, url, folder });
+      for (const [key, value] of Object.entries({ name, url, folder })) el(key).value = value;
       showOther();
     };
     for (const key of ['name', 'url', 'folder']) {

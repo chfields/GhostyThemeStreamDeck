@@ -6474,6 +6474,9 @@ function summarizeProject(items, folder) {
     askingId: top?.claudeState === "asking" ? top.id : null
   };
 }
+function isNewButton({ name, folder, url }) {
+  return name === void 0 && folder === void 0 && url === void 0;
+}
 function projectId(address) {
   return address?.trim().match(/^https:\/\/claude\.ai\/code\/project\/(chan_\w{6,120})(?:[/?#]|$)/)?.[1];
 }
@@ -6494,7 +6497,8 @@ var COLOURS = {
 };
 var MAX_NAME = 11;
 function projectImage(name, { state, count }) {
-  const label = name.length > MAX_NAME ? `${name.slice(0, MAX_NAME - 1)}\u2026` : name;
+  const letters = [...name];
+  const label = letters.length > MAX_NAME ? `${letters.slice(0, MAX_NAME - 1).join("")}\u2026` : name;
   const text2 = (y, size, content, fill = "#FFFFFF") => `<text x="72" y="${y}" font-family="Helvetica, Arial" font-size="${size}" font-weight="bold" fill="${fill}" text-anchor="middle">${escapeXml(content)}</text>`;
   const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-state="${state ?? "none"}">
 <rect width="144" height="144" rx="16" fill="#1F2937"/>
@@ -6597,14 +6601,13 @@ var ProjectAction = class extends (_a2 = SingletonAction) {
       await ev.action.showAlert();
     }
   }
-  /** Set a newly added button to a project that isn't on another button yet */
+  /** Set a newly added button to a project that isn't on another button on this page */
   async pickProject(button) {
-    const isNew = ({ name, folder, url }) => !name && !folder && !url;
     const entry = this.buttons.get(button.id);
-    if (!entry || !isNew(entry.settings)) return;
+    if (!entry || !isNewButton(entry.settings)) return;
     const projects = await detectProjects();
     const project = pickUnused(projects, [...this.buttons.values()].map((other) => other.settings));
-    if (!project || !isNew(entry.settings)) return;
+    if (!project || !isNewButton(entry.settings)) return;
     entry.settings = { ...project };
     await button.setSettings(entry.settings);
   }
@@ -6613,14 +6616,16 @@ var ProjectAction = class extends (_a2 = SingletonAction) {
     this.polling = true;
     try {
       const items = await this.sessions.getSessions();
-      for (const entry of this.buttons.values()) {
+      const results = await Promise.allSettled([...this.buttons.values()].map(async (entry) => {
         const { name, folder } = entry.settings;
         const image = projectImage(name || "Project", summarizeProject(items, folder ?? ""));
         if (image !== entry.shown) {
-          entry.shown = image;
           await entry.button.setImage(image);
+          entry.shown = image;
         }
-      }
+      }));
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed) throw failed.reason;
     } catch (err) {
       streamDeck.logger.warn(`Could not update project buttons: ${err}`);
     } finally {
@@ -6729,6 +6734,7 @@ var UsageAction = class extends (_a3 = SingletonAction) {
         configDir = state.configDir;
         usage = await readUsage(configDir);
       } while (state.configDir !== configDir);
+      if (this.buttons.get(button.id) !== state) return;
       if (!usage) streamDeck.logger.warn("Could not read plan usage; is Claude Code signed in?");
       state.last = usage ?? state.last;
       await button.setImage(usageImage(state.last, !usage && state.last !== null));
