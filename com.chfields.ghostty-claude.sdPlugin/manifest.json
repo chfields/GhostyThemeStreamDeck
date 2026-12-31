@@ -78,7 +78,7 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Shows what a Claude or ChatGPT project's sessions are doing. Press to open the one asking, or the project.",
+      "Tooltip": "Shows what a Claude or ChatGPT project's sessions are doing. Press to open the one asking, the Claude project, or the latest ChatGPT chat.",
       "UUID": "com.chfields.ghostty-claude.project",
       "PropertyInspectorPath": "ui/project.html",
       "SupportedInMultiActions": false,

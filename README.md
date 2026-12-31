@@ -8,7 +8,7 @@ It covers:
 - ChatGPT chats and Codex threads in the ChatGPT desktop app
 - Claude Code in [Ghostty](https://ghostty.org/) terminal windows, with [GhosttyThemePicker](https://github.com/chfields/GhosttyThemePicker)
 
-Use any of them on its own or all together. Everything is read from this Mac, and the plugin never writes to the apps' files or handles your sign-ins.
+Use any of them on its own or all together. Session information is read from files on this Mac. The plugin never writes to the apps' files or handles your sign-ins.
 
 ## Requirements
 

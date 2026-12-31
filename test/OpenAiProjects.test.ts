@@ -69,3 +69,22 @@ test('missing files and unexpected contents give nothing', async t => {
   const none = new OpenAiProjects('/nowhere');
   assert.deepEqual([await none.list(), await none.chats(NOW)], [[], []]);
 });
+
+test('a thread in nested project folders belongs to the innermost one', async t => {
+  const h = setup(t);
+  h.set('local-projects', {
+    outer: { id: 'outer', rootPaths: ['/x/mono'], chatGptBacking: { projectId: APP } },
+    inner: { id: 'inner', rootPaths: ['/x/mono/inner'], chatGptBacking: { projectId: TRIPS } },
+    unlinked: { id: 'unlinked', rootPaths: ['/x/mono/own'] },
+  });
+  h.chat(1, 'vscode', 30, null, '/x/mono/inner/src');
+  h.chat(2, 'vscode', 20, null, '/x/mono/own');
+  h.chat(3, 'vscode', 10, null, '/x/mono/src');
+  assert.deepEqual((await h.projects.chats(NOW)).map(chat => [chat.id, chat.project]), [[id(1), TRIPS], [id(3), APP]]);
+});
+
+test('a project saved for two accounts is listed once', async t => {
+  const h = setup(t);
+  h.set('chatgpt-sidebar-state-v2', { ...SIDEBAR, second: SIDEBAR.user });
+  assert.deepEqual((await h.projects.list()).map(project => project.name), ['App', 'Trips']);
+});

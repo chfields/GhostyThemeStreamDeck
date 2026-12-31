@@ -35,10 +35,12 @@ export class OpenAiProjects {
   /** Projects to offer in the settings screen, by name */
   async list(): Promise<DetectedProject[]> {
     const { 'chatgpt-sidebar-state-v2': accounts } = await this.readSettings().catch((): Fields => ({}));
-    return values(accounts).flatMap(account => values(account.projects)).flatMap(({ id, name }) => {
+    const projects = values(accounts).flatMap(account => values(account.projects)).flatMap(({ id, name }) => {
       const url = `https://chatgpt.com/g/${id}/project`;
       return chatGptProjectId(url) && typeof name === 'string' ? [{ url, folder: '', name }] : [];
-    }).sort((a, b) => a.name.localeCompare(b.name) || a.url.localeCompare(b.url));
+    });
+    // Each account has its own list, and a project can be in more than one
+    return [...new Map(projects.map(project => [project.url, project])).values()].sort((a, b) => a.name.localeCompare(b.name) || a.url.localeCompare(b.url));
   }
 
   /** Every chat and thread in a project, newest first */
@@ -63,6 +65,7 @@ export class OpenAiProjects {
         if (typeof root === 'string') folders.push([path.resolve(root), project]);
       }
     }
+    folders.sort(([a], [b]) => b.length - a.length); // the innermost folder wins
     const assigned = (settings['thread-project-assignments'] ?? {}) as Record<string, Fields | undefined>;
     const projectOf = ({ id, kind, project, cwd }: Row): unknown => {
       if (kind === 'chatgpt') return project;

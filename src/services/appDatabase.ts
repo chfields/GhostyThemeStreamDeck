@@ -29,7 +29,10 @@ export class CachedRead<T> {
     } catch {
       // Usually the app was busy writing, so keep what is shown and try again shortly. If it keeps
       // failing, the app isn't installed or an update changed its files.
-      if (++this.failures > MAX_FAILURES) this.data = this.empty;
+      if (++this.failures > MAX_FAILURES) {
+        this.data = this.empty;
+        this.version = '';
+      }
       this.retryAtMs = nowMs + RETRY_MS;
     }
     return this.data;
@@ -38,9 +41,17 @@ export class CachedRead<T> {
 
 /** Runs a query whose one result is a JSON list */
 export async function query(db: string, sql: string): Promise<unknown[]> {
-  // The app's databases can't be opened read-only without their -wal file, which goes when the app
-  // quits. Nothing is writing then, so the file can be read as unchanging.
-  const mode = await stamp(`${db}-wal`) === '-' ? 'immutable=1' : 'mode=ro';
+  try {
+    return await run(db, 'mode=ro', sql);
+  } catch (err) {
+    // Some of the app's databases can't be opened read-only without their -wal file, which goes when
+    // the app quits. Nothing is writing then, so the file can be read as unchanging.
+    if (!/unable to open database file/.test(String(err)) || await stamp(`${db}-wal`) !== '-') throw err;
+    return run(db, 'immutable=1', sql);
+  }
+}
+
+async function run(db: string, mode: string, sql: string): Promise<unknown[]> {
   // Stream Deck's Node has no SQLite, but macOS includes the command
   const { stdout } = await promisify(execFile)('/usr/bin/sqlite3',
     ['-readonly', '-cmd', '.timeout 500', `file:${encodeURI(db).replace(/[?#]/g, encodeURIComponent)}?${mode}`, sql],

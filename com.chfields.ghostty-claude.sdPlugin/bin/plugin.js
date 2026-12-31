@@ -5941,14 +5941,24 @@ var CachedRead = class {
       this.failures = 0;
       this.retryAtMs = 0;
     } catch {
-      if (++this.failures > MAX_FAILURES) this.data = this.empty;
+      if (++this.failures > MAX_FAILURES) {
+        this.data = this.empty;
+        this.version = "";
+      }
       this.retryAtMs = nowMs + RETRY_MS;
     }
     return this.data;
   }
 };
 async function query(db, sql) {
-  const mode = await stamp(`${db}-wal`) === "-" ? "immutable=1" : "mode=ro";
+  try {
+    return await run(db, "mode=ro", sql);
+  } catch (err) {
+    if (!/unable to open database file/.test(String(err)) || await stamp(`${db}-wal`) !== "-") throw err;
+    return run(db, "immutable=1", sql);
+  }
+}
+async function run(db, mode, sql) {
   const { stdout } = await (0, import_node_util2.promisify)(import_node_child_process2.execFile)(
     "/usr/bin/sqlite3",
     ["-readonly", "-cmd", ".timeout 500", `file:${encodeURI(db).replace(/[?#]/g, encodeURIComponent)}?${mode}`, sql],
@@ -6820,14 +6830,14 @@ function parseUsage(text2) {
   const fiveHour = read("Current session", /resets .*?(\d+(?::\d+)?[ap]m)/);
   return week && { ...week, ...fiveHour && { fiveHour } };
 }
-async function readUsage(configDir, run = runClaude, baseEnv = process.env) {
+async function readUsage(configDir, run2 = runClaude, baseEnv = process.env) {
   const env = Object.fromEntries(
     Object.entries(baseEnv).filter(([name]) => !/^(CLAUDE|ANTHROPIC_|AWS_)/.test(name))
   );
   env.USER ??= os5.userInfo().username;
   if (configDir) env.CLAUDE_CONFIG_DIR = configDir;
   try {
-    return parseUsage(await run(["-p", "/usage", "--no-session-persistence", "--safe-mode"], env));
+    return parseUsage(await run2(["-p", "/usage", "--no-session-persistence", "--safe-mode"], env));
   } catch {
     return null;
   }
@@ -7019,10 +7029,11 @@ var OpenAiProjects = class {
   /** Projects to offer in the settings screen, by name */
   async list() {
     const { "chatgpt-sidebar-state-v2": accounts } = await this.readSettings().catch(() => ({}));
-    return values2(accounts).flatMap((account) => values2(account.projects)).flatMap(({ id, name }) => {
+    const projects = values2(accounts).flatMap((account) => values2(account.projects)).flatMap(({ id, name }) => {
       const url = `https://chatgpt.com/g/${id}/project`;
       return chatGptProjectId(url) && typeof name === "string" ? [{ url, folder: "", name }] : [];
-    }).sort((a, b) => a.name.localeCompare(b.name) || a.url.localeCompare(b.url));
+    });
+    return [...new Map(projects.map((project) => [project.url, project])).values()].sort((a, b) => a.name.localeCompare(b.name) || a.url.localeCompare(b.url));
   }
   /** Every chat and thread in a project, newest first */
   chats(nowMs = Date.now()) {
@@ -7044,6 +7055,7 @@ var OpenAiProjects = class {
         if (typeof root === "string") folders.push([path9.resolve(root), project]);
       }
     }
+    folders.sort(([a], [b]) => b.length - a.length);
     const assigned = settings["thread-project-assignments"] ?? {};
     const projectOf = ({ id, kind, project, cwd: cwd2 }) => {
       if (kind === "chatgpt") return project;
