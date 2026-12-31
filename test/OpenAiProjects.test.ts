@@ -88,3 +88,11 @@ test('a project saved for two accounts is listed once', async t => {
   h.set('chatgpt-sidebar-state-v2', { ...SIDEBAR, second: SIDEBAR.user });
   assert.deepEqual((await h.projects.list()).map(project => project.name), ['App', 'Trips']);
 });
+
+test("finds a ChatGPT project's id on this Mac", async t => {
+  const h = setup(t);
+  h.set('local-projects', LOCAL);
+  assert.equal(await h.projects.localId(APP), 'one');
+  assert.equal(await h.projects.localId(TRIPS), undefined);
+  assert.equal(await new OpenAiProjects('/nowhere').localId(APP), undefined);
+});

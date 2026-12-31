@@ -2,7 +2,7 @@
 
 A Stream Deck plugin for Mac that shows what your Claude, ChatGPT and Codex sessions and projects are doing, and how much of your plan you've used.
 
-- **Sessions:** each one gets a button. The color tells you whether it needs you, has finished or is still working, and pressing it takes you there.
+- **Sessions:** each one gets a button. The color tells you whether it needs you, has finished or is still working, and pressing it takes you there. Press an empty one to start a new session.
 - **Projects:** a Claude or ChatGPT project gets one button for all its sessions, showing the most urgent state and how many there are.
 - **Usage:** see your Claude and Codex limits, and when they reset.
 
@@ -67,6 +67,12 @@ Add as many as you like; 5 to 10 is typical. The plugin decides which session go
 
 A small mark shows whose session it is: the Claude Code mascot, the OpenAI logo for ChatGPT, or the Codex flower. Within a state, the most recently finished comes first. Press a button to focus the Ghostty window, or open the session in the Claude or ChatGPT app.
 
+**Start a new session** by pressing an empty button, marked with a plus sign. The buttons then show the apps on this Mac to choose from. Press the X, or wait 10 seconds, to go back:
+
+<img src="docs/images/start.png" width="500" alt="Five buttons: Claude, ChatGPT, Codex, Ghostty and an X to cancel.">
+
+Ghostty is offered while GhosttyThemePicker is running, and opens a window with a random theme. Hold an empty button instead to choose one of its workstreams.
+
 How long a session keeps its button:
 
 - **Claude desktop sessions:** while running. One that stops while asking you something stays for up to 24 hours. Archived sessions are never shown.
@@ -75,6 +81,8 @@ How long a session keeps its button:
 ### Project
 
 Shows a Claude Project (beta) or a ChatGPT project as a folder, with the most urgent state among its sessions and how many there are. Press it to open the session that is asking you something. If none is, it opens the Claude Project, or the ChatGPT project's latest chat.
+
+**Hold it to start a new session in the project:** in the folder of a Claude Project, or as a chat in a ChatGPT project. A ChatGPT project that isn't set up on this Mac opens in the browser instead.
 
 A new button picks a project that isn't on another button on the page. Select the key to change the project or its name. For one that isn't listed, choose "Another project…" and paste its claude.ai or chatgpt.com address.
 

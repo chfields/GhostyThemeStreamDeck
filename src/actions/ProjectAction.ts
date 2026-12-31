@@ -1,5 +1,5 @@
 import streamDeck, {
-  action, Action, DidReceiveSettingsEvent, KeyDownEvent, SendToPluginEvent, SingletonAction, WillAppearEvent, WillDisappearEvent,
+  action, Action, DidReceiveSettingsEvent, KeyDownEvent, KeyUpEvent, SendToPluginEvent, SingletonAction, WillAppearEvent, WillDisappearEvent,
 } from '@elgato/streamdeck';
 import { claudeLogo, openAiLogo } from '../services/appLogos';
 import { DesktopSessionClient } from '../services/DesktopSessionClient';
@@ -9,6 +9,7 @@ import { OpenAiSessionClient } from '../services/OpenAiSessionClient';
 import { openDesktopSession, openUrl } from '../services/openDesktopSession';
 import { openOpenAiSession } from '../services/openOpenAiSession';
 import { chatGptProjectId, isNewButton, openProject, projectImage, summarizeProject } from '../services/project';
+import { startInProject } from '../services/startSession';
 
 type ProjectSettings = {
   /** Label on the button */
@@ -20,10 +21,11 @@ type ProjectSettings = {
 };
 
 const POLL_MS = 1000;
+const HOLD_MS = 500;
 
 /**
  * Shows what a project's sessions on this Mac are doing, and opens the one asking. With none asking, it
- * opens a Claude Project, or a ChatGPT project's latest chat.
+ * opens a Claude Project, or a ChatGPT project's latest chat. Holding it starts a new session in the project.
  */
 @action({ UUID: 'com.chfields.ghostty-claude.project' })
 export class ProjectAction extends SingletonAction<ProjectSettings> {
@@ -33,6 +35,8 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
   private buttons = new Map<string, { button: Action; settings: ProjectSettings; shown: string }>();
   private timer: NodeJS.Timeout | null = null;
   private polling = false;
+  /** Buttons held down, but not yet for long enough to start a session */
+  private holds = new Map<string, NodeJS.Timeout>();
 
   override async onWillAppear(ev: WillAppearEvent<ProjectSettings>): Promise<void> {
     this.buttons.set(ev.action.id, { button: ev.action, settings: ev.payload.settings, shown: '' });
@@ -54,6 +58,7 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
   }
 
   override onWillDisappear(ev: WillDisappearEvent<ProjectSettings>): void {
+    this.endHold(ev.action.id);
     this.buttons.delete(ev.action.id);
     if (this.buttons.size === 0 && this.timer) {
       clearInterval(this.timer);
@@ -61,17 +66,39 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
     }
   }
 
-  override async onKeyDown(ev: KeyDownEvent<ProjectSettings>): Promise<void> {
-    const { folder, url } = ev.payload.settings;
-    const chatGptId = chatGptProjectId(url);
+  /** Held long enough, it starts a session without waiting to be let go */
+  override onKeyDown(ev: KeyDownEvent<ProjectSettings>): void {
+    this.endHold(ev.action.id);
+    this.holds.set(ev.action.id, setTimeout(() => {
+      this.holds.delete(ev.action.id);
+      void this.attempt(ev.action, () => startInProject(ev.payload.settings, id => this.openAiProjects.localId(id)));
+    }, HOLD_MS));
+  }
+
+  override async onKeyUp(ev: KeyUpEvent<ProjectSettings>): Promise<void> {
+    if (this.endHold(ev.action.id)) await this.attempt(ev.action, () => this.open(ev.payload.settings));
+  }
+
+  /** @returns whether the button was still waiting to count as held */
+  private endHold(id: string): boolean {
+    clearTimeout(this.holds.get(id));
+    return this.holds.delete(id);
+  }
+
+  private async attempt(button: Action, run: () => Promise<void>): Promise<void> {
     try {
-      if (chatGptId) return await this.openChatGptProject(chatGptId);
-      const { askingId } = summarizeProject(await this.sessions.getSessions(), folder ?? '');
-      await (askingId ? openDesktopSession(askingId) : openProject(url));
+      await run();
     } catch (err) {
       streamDeck.logger.warn(`Could not open the project: ${err}`);
-      await ev.action.showAlert();
+      await button.showAlert();
     }
+  }
+
+  private async open({ folder, url }: ProjectSettings): Promise<void> {
+    const chatGptId = chatGptProjectId(url);
+    if (chatGptId) return this.openChatGptProject(chatGptId);
+    const { askingId } = summarizeProject(await this.sessions.getSessions(), folder ?? '');
+    await (askingId ? openDesktopSession(askingId) : openProject(url));
   }
 
   private async openChatGptProject(id: string): Promise<void> {

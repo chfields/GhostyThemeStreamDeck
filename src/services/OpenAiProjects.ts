@@ -48,6 +48,13 @@ export class OpenAiProjects {
     return this.cached.get(nowMs);
   }
 
+  /** The app's own id for a ChatGPT project, if it is set up on this Mac */
+  async localId(project: string): Promise<string | undefined> {
+    const { 'local-projects': local } = await this.readSettings().catch((): Fields => ({}));
+    const id = values(local).find(({ chatGptBacking }) => (chatGptBacking as Fields | undefined)?.projectId === project)?.id;
+    return typeof id === 'string' ? id : undefined;
+  }
+
   private async readChats(): Promise<ProjectChat[]> {
     const [settings, rows] = await Promise.all([
       this.readSettings(),

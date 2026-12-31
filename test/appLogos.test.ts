@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as zlib from 'node:zlib';
-import { claudeCodeBadge, cutOutCodex, openAiBadge, whiten } from '../src/services/appLogos';
+import { claudeCodeBadge, cutOutCodex, openAiBadge, startBadge, whiten } from '../src/services/appLogos';
 import { labelImage } from '../src/services/buttonLabel';
 
 function chunk(type: string, data: Buffer): Buffer {
@@ -81,4 +81,12 @@ test('the Codex shape is cut out of its icon: colored parts stay, the background
   assert.deepEqual(pixels(cut.white), [0, 255, 255, 255, 255, 255, 255, 255, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255]);
   assert.equal(cutOutCodex(Buffer.from('not a png'), 2), null);
   assert.equal(cutOutCodex(png([[0, ...dark]]), 2), null);
+});
+
+test('a choice shows whose session it starts', () => {
+  const logo = { white: 'data:image/png;base64,AAA', dark: 'data:image/png;base64,BBB' };
+  assert.match(startBadge('claude', null), /class="mascot"/);
+  assert.match(startBadge('codex', logo), /AAA/);
+  assert.equal(startBadge('codex', null), ''); // the name is already on the button
+  assert.equal(startBadge('ghostty', null), '');
 });

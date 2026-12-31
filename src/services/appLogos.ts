@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as zlib from 'node:zlib';
 import { ClaudeState, OpenAiKind } from './desktopSessions';
+import type { StartApp } from './startSession';
 import { svgText } from './svgText';
 
 /** A logo as image addresses, in white and in the app's own near-black */
@@ -64,6 +65,12 @@ export function claudeCodeBadge(state: ClaudeState): string {
   const mascot = (fill: string, x: number, y: number) =>
     `<path class="mascot" d="${MASCOT}" fill="${fill}" fill-rule="evenodd" transform="translate(${x} ${y}) scale(0.5)"/>`;
   return `${mascot('#1F2937', 9.5, 115.5)}\n${mascot('#FFFFFF', 8, 114)}`;
+}
+
+/** The large mark on a button that starts a session. Ghostty's icon is part of its image. */
+export function startBadge(app: StartApp, logo: Logo | null): string {
+  if (app === 'claude') return `<path class="mascot" d="${MASCOT}" fill="#FFFFFF" fill-rule="evenodd" transform="translate(38 80)"/>`;
+  return logo && app !== 'ghostty' ? drawLogo(logo, 48, 70, 48) : '';
 }
 
 /** Make every pixel of a PNG white, keeping its transparency. Null if it can't be read. */
