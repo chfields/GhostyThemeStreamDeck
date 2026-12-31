@@ -7593,81 +7593,100 @@ var CANCEL = "Cancel voice connection";
 var MUTE = "Mute microphone";
 var UNMUTE = "Unmute microphone";
 var STOP = "Stop Skydive";
+var SMALL_LISTENING = "Expand voice input: Listening";
 var SCRIPT = `
-function run([press]) {
+function run(wanted) {
   const app = Application('System Events').processes.whose({ bundleIdentifier: 'com.openai.sky.dive' });
   if (app.length === 0) return '[]';
   const buttons = [];
-  const walk = (element, depth) => {
-    for (const child of element.uiElements()) {
-      if (child.role() === 'AXButton') buttons.push([child.description() || child.title() || '', child]);
-      else if (depth < 8) walk(child, depth + 1);
+  const walk = (parent, depth) => {
+    const elements = parent.uiElements;
+    const roles = elements.role();
+    if (roles.includes('AXButton')) {
+      const [help, value, size] = [elements.help(), elements.value(), elements.size()];
+      roles.forEach((role, i) => {
+        if (role !== 'AXButton') return;
+        let name = help[i] || (size[i][0] >= 20 ? '${STOP}' : '');
+        if (name === 'Expand voice input') name += ': ' + value[i];
+        buttons.push([name, elements[i]]);
+      });
     }
+    roles.forEach((role, i) => { if (role === 'AXGroup' && depth < 8) walk(elements[i], depth + 1); });
   };
-  for (const window of app[0].windows()) if (window.name() === 'Skydive Launcher') walk(window, 0);
-  if (press) {
-    const found = buttons.find(([name]) => name === press);
-    if (!found) throw new Error('No button named ' + press);
+  const windows = app[0].windows;
+  windows.name().forEach((name, i) => { if (name === 'Skydive Launcher') walk(windows[i], 0); });
+  for (const name of wanted) {
+    const found = buttons.find(button => button[0] === name);
+    if (!found) continue;
     found[1].actions.byName('AXPress').perform();
+    break;
   }
   return JSON.stringify(buttons.map(([name]) => name));
 }`;
 async function useControls(press) {
   const { stdout } = await (0, import_node_util6.promisify)(import_node_child_process7.execFile)(
     "/usr/bin/osascript",
-    ["-l", "JavaScript", "-e", SCRIPT, ...press ? [press] : []],
+    ["-l", "JavaScript", "-e", SCRIPT, ...press],
     { timeout: 5e3 }
   );
   return JSON.parse(stdout);
 }
 var isInstalled = () => fs11.existsSync(path10.join(os8.homedir(), ".codex", "skydive", "Skydive.app"));
+var noAccess = (error) => /assistive access|not authori[sz]ed|-25211|-1743/i.test(String(error));
 var Skydive = class {
-  constructor(installed = isInstalled, control = useControls, open2 = openUrl) {
+  constructor(installed = isInstalled, control = useControls, open2 = openUrl, wait = () => new Promise((resolve3) => setTimeout(resolve3, 300))) {
     this.installed = installed;
     this.control = control;
     this.open = open2;
+    this.wait = wait;
+  }
+  /** Skydive's buttons as they were before the first of the given ones was pressed */
+  async buttons(...press) {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.control(press);
+      } catch (error) {
+        if (attempt === 3 || !String(error).includes("-1719") || noAccess(error)) throw error;
+        await this.wait();
+      }
+    }
   }
   async state() {
     if (!this.installed()) return "missing";
     let names;
     try {
-      names = await this.control();
+      names = await this.buttons();
     } catch (error) {
-      if (/assistive access|not authori[sz]ed|-25211|-1719|-1743/i.test(String(error))) return "noAccess";
+      if (noAccess(error)) return "noAccess";
       throw error;
     }
-    if (names.includes(MUTE)) return "listening";
+    if (names.includes(MUTE) || names.includes(SMALL_LISTENING)) return "listening";
     if (names.includes(UNMUTE)) return "muted";
     if (names.includes(CANCEL)) return "connecting";
-    return names.includes(SPEAK) ? "off" : "closed";
+    if (names.includes(SPEAK)) return "off";
+    return names.length === 0 ? "closed" : "unknown";
   }
   /** Open Skydive, or turn its microphone on or off */
   async press() {
-    switch (await this.state()) {
-      case "missing":
-        throw new Error("Skydive isn't installed");
-      case "closed":
-      case "noAccess":
-        await this.open("codex://skydive");
-        break;
-      case "off":
-        await this.control(SPEAK);
-        break;
-      case "connecting":
-        await this.control(CANCEL);
-        break;
-      case "listening":
-        await this.control(MUTE);
-        break;
-      case "muted":
-        await this.control(UNMUTE);
-        break;
+    if (!this.installed()) throw new Error("Skydive isn't installed");
+    const toggles = [MUTE, UNMUTE, CANCEL, SPEAK];
+    try {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const names = await this.buttons(...toggles, SMALL_LISTENING);
+        if (names.length === 0) return void await this.open("codex://skydive");
+        if (toggles.some((name) => names.includes(name))) return;
+        if (!names.includes(SMALL_LISTENING)) throw new Error(`Skydive has unknown buttons: ${names.join(", ")}`);
+        await this.wait();
+      }
+    } catch (error) {
+      if (noAccess(error)) return void await this.open("codex://skydive");
+      throw error;
     }
+    throw new Error("Skydive did not expand");
   }
   /** Stop what Skydive is doing, and its microphone */
   async stop() {
-    const state = await this.state();
-    if (state === "listening" || state === "muted" || state === "connecting") await this.control(STOP);
+    if (this.installed()) await this.buttons(STOP, CANCEL);
   }
 };
 var LOOKS = {
