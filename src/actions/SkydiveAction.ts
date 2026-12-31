@@ -17,6 +17,7 @@ export class SkydiveAction extends SingletonAction {
   private polling = false;
   private busy = false;
   private problem = '';
+  private last: SkydiveState | null = null;
 
   override async onWillAppear(ev: WillAppearEvent<object>): Promise<void> {
     this.buttons.set(ev.action.id, { button: ev.action, shown: '' });
@@ -70,7 +71,10 @@ export class SkydiveAction extends SingletonAction {
     if (this.polling) return;
     this.polling = true;
     try {
-      const image = skydiveImage(await this.readState());
+      const state = await this.readState();
+      if (state !== this.last) streamDeck.logger.info(`Skydive: ${state}`);
+      this.last = state;
+      const image = skydiveImage(state);
       for (const entry of this.buttons.values()) {
         if (entry.shown === image) continue;
         await entry.button.setImage(image);

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Skydive, skydiveImage, SkydiveState } from '../src/services/skydive';
+import vm from 'node:vm';
+import { SCRIPT, Skydive, skydiveImage, SkydiveState } from '../src/services/skydive';
 
 const IDLE = ['', 'Speak to Skydive'];
 const CONNECTING = ['', 'Cancel voice connection'];
@@ -54,6 +55,39 @@ test('the state is read from the buttons Skydive shows', async () => {
 test('a window that changes while it is read is read again', async () => {
   assert.equal(await setup([CHANGING, LISTENING]).skydive.state(), 'listening');
   await assert.rejects(setup([CHANGING]).skydive.state(), /Invalid index/);
+});
+
+/** Runs the script against a launcher with these elements, as macOS would describe them */
+function runScript(all: { role: string; help?: string; value?: string; size: number[] }[], wanted: string[] = [], sizes = all.length) {
+  const pressed: string[] = [];
+  const elements = Object.assign(all.map(e => ({ actions: { byName: () => ({ perform: () => pressed.push(e.help ?? 'no name') }) } })), {
+    role: () => all.map(e => e.role),
+    help: () => all.map(e => e.help ?? null),
+    value: () => all.map(e => e.value ?? null),
+    size: () => all.slice(0, sizes).map(e => e.size),
+  });
+  const windows = Object.assign([{ uiElements: elements }], { name: () => ['Skydive Launcher'] });
+  const Application = () => ({ processes: { whose: () => [{ windows }] } });
+  const output = vm.runInNewContext(`${SCRIPT};run(${JSON.stringify(wanted)})`, { Application }) as string;
+  return { names: JSON.parse(output) as string[], pressed };
+}
+
+test('the script names the buttons and presses the first wanted one', () => {
+  const button = (help: string | undefined, size: number, value = '') => ({ role: 'AXButton', help, value, size: [size, size] });
+  const listening = [{ role: 'AXStaticText', size: [90, 20] }, button('Mute microphone', 24, 'Listening'), button(undefined, 24)];
+  assert.deepEqual(runScript(listening, ['Unmute microphone', 'Mute microphone', 'Stop Skydive']),
+    { names: ['Mute microphone', 'Stop Skydive'], pressed: ['Mute microphone'] });
+  assert.deepEqual(runScript([button(undefined, 8), button('Speak to Skydive', 24)], ['Stop Skydive']),
+    { names: ['', 'Speak to Skydive'], pressed: [] });
+  assert.deepEqual(runScript([button('Expand voice input', 55, 'Listening')]).names, ['Expand voice input: Listening']);
+});
+
+test('the script gives up when buttons disappear while it reads them, and is run again', async () => {
+  const buttons = [{ role: 'AXButton', help: 'Mute microphone', size: [24, 24] }, { role: 'AXButton', size: [24, 24] }];
+  let error: unknown;
+  try { runScript(buttons, ['Mute microphone'], 1); } catch (thrown) { error = thrown; }
+  assert.match(String(error), /window changed/);
+  assert.equal(await setup([new Error(String(error)), LISTENING]).skydive.state(), 'listening');
 });
 
 test('pressing opens Skydive, then turns the microphone on and off', async () => {

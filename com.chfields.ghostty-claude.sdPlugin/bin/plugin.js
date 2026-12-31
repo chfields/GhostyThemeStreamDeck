@@ -7604,6 +7604,7 @@ function run(wanted) {
     const roles = elements.role();
     if (roles.includes('AXButton')) {
       const [help, value, size] = [elements.help(), elements.value(), elements.size()];
+      if ([help, value, size].some(list => list.length !== roles.length)) throw new Error('Its window changed');
       roles.forEach((role, i) => {
         if (role !== 'AXButton') return;
         let name = help[i] || (size[i][0] >= 20 ? '${STOP}' : '');
@@ -7646,7 +7647,7 @@ var Skydive = class {
       try {
         return await this.control(press);
       } catch (error) {
-        if (attempt === 3 || !String(error).includes("-1719") || noAccess(error)) throw error;
+        if (attempt === 3 || !/-1719|window changed/.test(String(error)) || noAccess(error)) throw error;
         await this.wait();
       }
     }
@@ -7731,6 +7732,7 @@ var SkydiveAction = class extends (_a4 = SingletonAction) {
     this.polling = false;
     this.busy = false;
     this.problem = "";
+    this.last = null;
   }
   async onWillAppear(ev) {
     this.buttons.set(ev.action.id, { button: ev.action, shown: "" });
@@ -7778,7 +7780,10 @@ var SkydiveAction = class extends (_a4 = SingletonAction) {
     if (this.polling) return;
     this.polling = true;
     try {
-      const image = skydiveImage(await this.readState());
+      const state = await this.readState();
+      if (state !== this.last) streamDeck.logger.info(`Skydive: ${state}`);
+      this.last = state;
+      const image = skydiveImage(state);
       for (const entry of this.buttons.values()) {
         if (entry.shown === image) continue;
         await entry.button.setImage(image);

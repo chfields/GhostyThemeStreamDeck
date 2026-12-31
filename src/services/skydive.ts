@@ -23,7 +23,7 @@ const SMALL_LISTENING = 'Expand voice input: Listening';
  * are in the help text, except for the stop button: that has none, and is a tiny hidden one when there is
  * nothing to stop. Properties are read for all elements at once, because each request takes a while.
  */
-const SCRIPT = `
+export const SCRIPT = `
 function run(wanted) {
   const app = Application('System Events').processes.whose({ bundleIdentifier: 'com.openai.sky.dive' });
   if (app.length === 0) return '[]';
@@ -33,6 +33,7 @@ function run(wanted) {
     const roles = elements.role();
     if (roles.includes('AXButton')) {
       const [help, value, size] = [elements.help(), elements.value(), elements.size()];
+      if ([help, value, size].some(list => list.length !== roles.length)) throw new Error('Its window changed');
       roles.forEach((role, i) => {
         if (role !== 'AXButton') return;
         let name = help[i] || (size[i][0] >= 20 ? '${STOP}' : '');
@@ -79,7 +80,7 @@ export class Skydive {
         return await this.control(press);
       } catch (error) {
         // Its window changed while it was being read, so nothing was pressed
-        if (attempt === 3 || !String(error).includes('-1719') || noAccess(error)) throw error;
+        if (attempt === 3 || !/-1719|window changed/.test(String(error)) || noAccess(error)) throw error;
         await this.wait();
       }
     }
