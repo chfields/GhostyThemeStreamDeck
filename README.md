@@ -1,34 +1,48 @@
 # Ghostty Theme Stream Deck Plugin
 
-Stream Deck plugin for displaying Claude state indicators for Ghostty terminal windows and enabling window switching directly from Stream Deck buttons.
+Stream Deck plugin that shows what each Claude Code session is doing, in Ghostty windows and in the Claude desktop app, and switches to it when you press its button.
 
 ## Requirements
 
 - macOS 11.0 or later
-- [GhosttyThemePicker](https://github.com/chfields/GhosttyThemePicker) app running
+- [GhosttyThemePicker](https://github.com/chfields/GhosttyThemePicker), running for Ghostty windows. Its hooks also supply the asking state for desktop sessions, which works while the app is closed.
+- The Claude desktop app, for desktop sessions
 - [Elgato Stream Deck](https://www.elgato.com/stream-deck) with Stream Deck software v6.0+
 - [Ghostty](https://ghostty.org/) terminal
 
 ## How It Works
 
-This plugin communicates with the GhosttyThemePicker app via a local HTTP API (port 49876). The GhosttyThemePicker app tracks all Ghostty windows and their Claude Code states.
+Buttons show Ghostty windows and Claude desktop sessions in one list. Either source works without the other.
+
+- **Ghostty windows** come from the GhosttyThemePicker app over a local HTTP API (port 49876).
+- **Desktop sessions** are read from files Claude keeps on this Mac. The plugin never writes to them:
+  - `~/.claude/sessions`: running sessions, and whether each is busy or idle
+  - `~/.claude-states`: asking or waiting, written by GhosttyThemePicker's hooks
+  - `~/Library/Application Support/Claude/claude-code-sessions`: titles and archived sessions
+
+The files in the first and last folders are internal to Claude, so a Claude update could change them. If that happens, desktop buttons disappear and Ghostty buttons keep working.
+
+A desktop session has a button while it is running. If it stops while asking you something, it stays for up to 24 hours. Archived sessions are never shown.
 
 ### Button Display
 
-Buttons are dynamically assigned to Ghostty windows, sorted by priority:
+Sessions are assigned to buttons in this order:
 
-1. **Waiting** (yellow) - Claude needs input (highest priority)
-2. **Idle** (gray) - No Claude process, available for new work
-3. **Working** (blue) - Claude is processing
-4. **Running** (green) - Claude detected but state unknown
+1. **Asking** - Claude asked a question or needs permission
+2. **Waiting** - Claude has finished and is ready for input
+3. **Running** - Claude detected but state unknown
+4. **Working** - Claude is processing
+5. **Not running** - Ghostty window with no Claude process
+
+Within a state, the most recently finished comes first.
 
 Each button shows:
 - A colored state indicator icon
-- The project/workstream name
+- The project/workstream name, or the desktop session's title
 
 ### Button Actions
 
-- **Press** - Focus the corresponding Ghostty window
+- **Press** - Focus the Ghostty window, or open the session in the Claude app
 
 ## Installation
 
@@ -62,6 +76,9 @@ make dev
 
 # Watch for changes
 npm run watch
+
+# Run the tests
+npm test
 ```
 
 ## Configuration
@@ -71,6 +88,15 @@ Add "Ghostty Window" buttons to your Stream Deck profile. The plugin will automa
 Typical setup: Add 4-8 buttons in a row to see all your Claude windows at a glance.
 
 ## Troubleshooting
+
+### Buttons are blank or never change
+
+- Stream Deck disables a plugin that keeps crashing. Run `npm run build`, then quit and reopen Stream Deck.
+- `npm run build` bundles everything into `bin/plugin.js`, so the plugin folder needs no `node_modules`.
+
+### Desktop sessions never show as asking
+
+- Install the hooks from GhosttyThemePicker's Hooks settings.
 
 ### Buttons show "Not Running" for all windows
 
