@@ -2,21 +2,18 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as http from 'http';
 import * as os from 'os';
+import { DeckItem } from './desktopSessions';
 
 // Types matching the API responses
-export interface GhosttyWindow {
-  id: string;
+export interface GhosttyWindow extends DeckItem {
+  source: 'ghostty';
   pid: number;
   axIndex: number;
-  title: string;
-  claudeState: 'asking' | 'waiting' | 'working' | 'running' | 'notRunning';
-  displayName: string;
-  workstreamName: string | null;
   hasClaudeProcess: boolean;
 }
 
 export interface WindowsResponse {
-  windows: GhosttyWindow[];
+  windows: Omit<GhosttyWindow, 'source'>[];
 }
 
 export interface HealthResponse {
@@ -172,7 +169,7 @@ export class ThemePickerClient {
    */
   async getWindows(): Promise<GhosttyWindow[]> {
     const response = await this.request<WindowsResponse>('GET', '/api/windows');
-    return response.windows;
+    return response.windows.map(window => ({ ...window, source: 'ghostty' }));
   }
 
   /**

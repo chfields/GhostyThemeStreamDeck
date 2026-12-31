@@ -1,6 +1,7 @@
-import { ThemePickerClient, GhosttyWindow, LaunchResponse, WorkstreamInfo, WorkstreamLaunchResponse } from './ThemePickerClient';
-
-export type ClaudeState = 'asking' | 'waiting' | 'working' | 'running' | 'notRunning';
+import { ThemePickerClient, LaunchResponse, WorkstreamInfo, WorkstreamLaunchResponse } from './ThemePickerClient';
+import { DesktopSessionClient } from './DesktopSessionClient';
+import { ClaudeState, DeckItem } from './desktopSessions';
+import { openDesktopSession } from './openDesktopSession';
 
 // Priority order for sorting windows (higher = more important = shown first)
 // Matches GhosttyThemePicker's ClaudeState enum order
@@ -13,19 +14,19 @@ const STATE_PRIORITY: Record<ClaudeState, number> = {
 };
 
 export interface WindowStateChange {
-  windows: GhosttyWindow[];
+  windows: DeckItem[];
   hasChanges: boolean;
 }
 
 export type StateChangeListener = (change: WindowStateChange) => void;
 
+/** Tracks Ghostty windows and Claude desktop sessions as one list */
 export class WindowStateManager {
-  private client: ThemePickerClient;
   private pollInterval: NodeJS.Timeout | null = null;
   private lastWindowsJson: string = '';
   private listeners: Set<StateChangeListener> = new Set();
-  private currentWindows: GhosttyWindow[] = [];
-  private isPolling = false;
+  private currentWindows: DeckItem[] = [];
+  private pollInFlight = false;
 
   // Track when windows transition from "working" to another state
   // Key: window ID, Value: timestamp (ms) when it left "working" state
@@ -33,9 +34,11 @@ export class WindowStateManager {
   // Track previous state for each window to detect transitions
   private previousStates: Map<string, ClaudeState> = new Map();
 
-  constructor() {
-    this.client = new ThemePickerClient();
-  }
+  constructor(
+    private readonly client: ThemePickerClient = new ThemePickerClient(),
+    private readonly desktop: Pick<DesktopSessionClient, 'getSessions'> = new DesktopSessionClient(),
+    private readonly openDesktop: (id: string) => Promise<void> = openDesktopSession,
+  ) {}
 
   /**
    * Start polling for window state changes
@@ -44,8 +47,6 @@ export class WindowStateManager {
     if (this.pollInterval) {
       return; // Already polling
     }
-
-    this.isPolling = true;
 
     // Initial poll
     this.poll();
@@ -64,7 +65,6 @@ export class WindowStateManager {
       clearInterval(this.pollInterval);
       this.pollInterval = null;
     }
-    this.isPolling = false;
   }
 
   /**
@@ -84,21 +84,24 @@ export class WindowStateManager {
   /**
    * Get current windows sorted by priority
    */
-  getWindows(): GhosttyWindow[] {
+  getWindows(): DeckItem[] {
     return this.sortWindowsByPriority([...this.currentWindows]);
   }
 
   /**
    * Get a specific window by ID
    */
-  getWindow(windowId: string): GhosttyWindow | undefined {
+  getWindow(windowId: string): DeckItem | undefined {
     return this.currentWindows.find(w => w.id === windowId);
   }
 
   /**
-   * Focus a window
+   * Focus a Ghostty window, or open a desktop session in the Claude app
    */
   async focusWindow(windowId: string): Promise<void> {
+    if (this.getWindow(windowId)?.source === 'desktop') {
+      return this.openDesktop(windowId);
+    }
     await this.client.focusWindow(windowId);
   }
 
@@ -142,7 +145,7 @@ export class WindowStateManager {
    * Priority: asking > waiting > running > working > notRunning
    * Secondary: within same state, most recently finished working first
    */
-  private sortWindowsByPriority(windows: GhosttyWindow[]): GhosttyWindow[] {
+  private sortWindowsByPriority(windows: DeckItem[]): DeckItem[] {
     return windows.sort((a, b) => {
       const priorityA = STATE_PRIORITY[a.claudeState];
       const priorityB = STATE_PRIORITY[b.claudeState];
@@ -167,7 +170,7 @@ export class WindowStateManager {
   /**
    * Track state transitions to detect when windows finish working
    */
-  private trackStateTransitions(windows: GhosttyWindow[]): void {
+  private trackStateTransitions(windows: DeckItem[]): void {
     const now = Date.now();
 
     for (const window of windows) {
@@ -194,61 +197,42 @@ export class WindowStateManager {
   }
 
   /**
-   * Poll the API for window updates
+   * Read both sources and notify listeners if anything shown has changed.
+   * A source that fails (e.g. GhosttyThemePicker is closed) counts as empty, leaving the other.
    */
-  private async poll(): Promise<void> {
+  async poll(): Promise<void> {
+    if (this.pollInFlight) {
+      return;
+    }
+    this.pollInFlight = true;
     try {
-      const windows = await this.client.getWindows();
+      const results = await Promise.allSettled([this.client.getWindows(), this.desktop.getSessions()]);
+      this.update(results.flatMap((result): DeckItem[] => result.status === 'fulfilled' ? result.value : []));
+    } finally {
+      this.pollInFlight = false;
+    }
+  }
 
-      // Track state transitions before sorting
-      this.trackStateTransitions(windows);
+  private update(windows: DeckItem[]): void {
+    // Track state transitions before sorting
+    this.trackStateTransitions(windows);
+    const sortedWindows = this.sortWindowsByPriority(windows);
 
-      const sortedWindows = this.sortWindowsByPriority(windows);
+    // Build a stable fingerprint using only display-relevant fields in deterministic order
+    const fingerprint = sortedWindows.map(w =>
+      `${w.id}|${w.claudeState}|${w.displayName || ''}|${w.title || ''}|${w.workstreamName || ''}`
+    ).join('\n');
+    if (fingerprint === this.lastWindowsJson) {
+      return;
+    }
+    this.lastWindowsJson = fingerprint;
+    this.currentWindows = sortedWindows;
 
-      // Build a stable fingerprint using only display-relevant fields in deterministic order
-      const fingerprint = sortedWindows.map(w =>
-        `${w.id}|${w.claudeState}|${w.displayName || ''}|${w.title || ''}|${w.workstreamName || ''}`
-      ).join('\n');
-
-      // Check if windows have changed
-      const hasChanges = fingerprint !== this.lastWindowsJson;
-
-      if (hasChanges) {
-        this.lastWindowsJson = fingerprint;
-        this.currentWindows = sortedWindows;
-
-        // Notify listeners
-        const change: WindowStateChange = {
-          windows: sortedWindows,
-          hasChanges: true,
-        };
-
-        for (const listener of this.listeners) {
-          try {
-            listener(change);
-          } catch (err) {
-            console.error('Error in state change listener:', err);
-          }
-        }
-      }
-    } catch (err) {
-      // API not available - clear windows and notify
-      if (this.currentWindows.length > 0) {
-        this.currentWindows = [];
-        this.lastWindowsJson = '';
-
-        const change: WindowStateChange = {
-          windows: [],
-          hasChanges: true,
-        };
-
-        for (const listener of this.listeners) {
-          try {
-            listener(change);
-          } catch (listenerErr) {
-            console.error('Error in state change listener:', listenerErr);
-          }
-        }
+    for (const listener of this.listeners) {
+      try {
+        listener({ windows: sortedWindows, hasChanges: true });
+      } catch (err) {
+        console.error('Error in state change listener:', err);
       }
     }
   }

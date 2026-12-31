@@ -2,9 +2,9 @@
   "SDKVersion": 2,
   "Author": "chfields",
   "CodePath": "bin/plugin.js",
-  "Description": "Display Claude state indicators for Ghostty terminal windows and enable window switching.",
+  "Description": "See what each Claude Code session is doing, in Ghostty and the Claude desktop app, and press to switch to it.",
   "Name": "Ghostty Claude",
-  "Version": "1.1.0",
+  "Version": "1.2.0",
   "Category": "Ghostty Tracker",
   "CategoryIcon": "icons/category",
   "Icon": "icons/plugin",
@@ -32,8 +32,23 @@
           "FontSize": "14"
         }
       ],
-      "Tooltip": "Shows Claude state for a Ghostty window. Press to focus the window.",
+      "Tooltip": "Shows Claude's state for a Ghostty window or desktop session. Press to open it.",
       "UUID": "com.chfields.ghostty-claude.window",
+      "SupportedInMultiActions": false,
+      "VisibleInActionsList": true,
+      "Controllers": ["Keypad"]
+    },
+    {
+      "Icon": "images/action",
+      "Name": "Claude Usage",
+      "States": [
+        {
+          "Image": "images/usage",
+          "ShowTitle": false
+        }
+      ],
+      "Tooltip": "Shows weekly Claude plan usage. Press to refresh.",
+      "UUID": "com.chfields.ghostty-claude.usage",
       "SupportedInMultiActions": false,
       "VisibleInActionsList": true,
       "Controllers": ["Keypad"]

@@ -16,3 +16,6 @@ com.chfields.ghostty-claude.sdPlugin/logs/
 
 # Release artifacts
 *.streamDeckPlugin
+
+# Compiled tests
+.test-build/

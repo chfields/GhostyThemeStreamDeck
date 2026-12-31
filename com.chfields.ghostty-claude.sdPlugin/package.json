@@ -1,8 +1,0 @@
-{
-  "name": "com.chfields.ghostty-claude",
-  "version": "1.1.0",
-  "private": true,
-  "dependencies": {
-    "@elgato/streamdeck": "^0.3.0"
-  }
-}
