@@ -5769,7 +5769,7 @@ var SingletonAction = class {
 var streamDeck = new StreamDeck();
 
 // src/actions/GhosttyWindowAction.ts
-var fs7 = __toESM(require("node:fs"));
+var fs8 = __toESM(require("node:fs"));
 var path6 = __toESM(require("node:path"));
 
 // src/services/ThemePickerClient.ts
@@ -6603,6 +6603,10 @@ function claudeCodeBadge(state) {
   return `${mascot("#1F2937", 9.5, 115.5)}
 ${mascot("#FFFFFF", 8, 114)}`;
 }
+function startBadge(app, logo) {
+  if (app === "claude") return `<path class="mascot" d="${MASCOT}" fill="#FFFFFF" fill-rule="evenodd" transform="translate(38 80)"/>`;
+  return logo && app !== "ghostty" ? drawLogo(logo, 48, 70, 48) : "";
+}
 function whiten(png) {
   const image = decode(png);
   return image && encode(image.width, image.height, WHITE, (at) => image.rgba[at * 4 + 3]);
@@ -6719,6 +6723,101 @@ function address(png) {
   return `data:image/png;base64,${png.toString("base64")}`;
 }
 
+// src/services/startSession.ts
+var fs7 = __toESM(require("node:fs"));
+
+// src/services/project.ts
+function summarizeProject(items, project) {
+  const belongs = ({ id, projectFolder }) => typeof project === "string" ? projectFolder !== void 0 && trimSlash(projectFolder) === trimSlash(project) : project.has(id);
+  const sessions = items.filter(belongs).sort((a, b) => STATE_PRIORITY[b.claudeState] - STATE_PRIORITY[a.claudeState] || a.id.localeCompare(b.id));
+  const top = sessions[0];
+  return {
+    state: top?.claudeState ?? null,
+    count: sessions.length,
+    askingId: top?.claudeState === "asking" ? top.id : null
+  };
+}
+function isNewButton({ name, folder, url }) {
+  return name === void 0 && folder === void 0 && url === void 0;
+}
+function projectId(address2) {
+  return address2?.trim().match(/^https:\/\/claude\.ai\/code\/project\/(chan_\w{6,120})(?:[/?#]|$)/)?.[1];
+}
+function chatGptProjectId(address2) {
+  return address2?.trim().match(/^https:\/\/chatgpt\.com\/g\/(g-p-[0-9a-f]{32})(?:[-/?#]|$)/)?.[1];
+}
+async function openProject(address2, open2 = openUrl) {
+  const id = projectId(address2);
+  if (!id) {
+    throw new Error("Not a Claude project address");
+  }
+  await open2(`claude://code/project/${id}`);
+}
+var COLOURS = {
+  asking: "#EF4444",
+  waiting: "#F59E0B",
+  running: "#10B981",
+  working: "#3B82F6",
+  notRunning: "#6B7280",
+  none: "#6B7280"
+};
+var MAX_NAME = 11;
+function projectImage(name, { state, count }, logo = null, nothing = "none on this Mac") {
+  const letters = [...name];
+  const label = letters.length > MAX_NAME ? `${letters.slice(0, MAX_NAME - 1).join("")}\u2026` : name;
+  const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-state="${state ?? "none"}">
+<rect width="144" height="144" rx="16" fill="#1F2937"/>
+${svgText(32, 22, label)}
+<path class="folder" d="M34 52a6 6 0 0 1 6-6h20l8 9h36a6 6 0 0 1 6 6v41a6 6 0 0 1-6 6H40a6 6 0 0 1-6-6z" fill="${COLOURS[state ?? "none"]}"/>
+${logo ? count > 0 ? drawLogo(logo, 40, 68, 30) : drawLogo(logo, 56, 65, 32) : ""}
+${count > 0 ? svgText(95, 34, String(count), "#FFFFFF", logo ? 89 : 72) : ""}
+${state ? svgText(132, 20, state) : svgText(131, 15, nothing, "#D1D5DB")}
+</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+function trimSlash(folder) {
+  return folder.replace(/\/+$/, "");
+}
+
+// src/services/startSession.ts
+var LINKS = {
+  claude: "claude://code/new",
+  claudeChat: "claude://claude.ai/new?surface=chat",
+  chatgpt: "codex://threads/new?mode=chat",
+  codex: "codex://threads/new?mode=codex"
+};
+function availableApps(ghostty, installed = fs7.existsSync) {
+  const apps = [];
+  if (installed("/Applications/Claude.app")) apps.push("claude", "claudeChat");
+  if (installed("/Applications/ChatGPT.app")) apps.push("chatgpt", "codex");
+  if (ghostty) apps.push("ghostty");
+  return apps;
+}
+function placeChoices(buttons, sessions, pressed, apps) {
+  const byIndex = [...buttons].sort((a, b) => a - b);
+  const others = byIndex.filter((index) => index !== pressed);
+  const empty = others.filter((index) => index >= sessions);
+  const covered = others.filter((index) => index < sessions).reverse();
+  const cancel = others.length >= apps.length;
+  const used = [...cancel ? [] : [pressed], ...empty, ...covered].slice(0, apps.length).sort((a, b) => a - b);
+  const choices = new Map(used.map((index, i) => [index, apps[i]]));
+  return cancel ? choices.set(pressed, "cancel") : choices;
+}
+async function openNewSession(app, open2 = openUrl) {
+  await open2(LINKS[app]);
+}
+async function startInProject({ url, folder }, localId, open2 = openUrl) {
+  const chatGptId = chatGptProjectId(url);
+  if (chatGptId) {
+    const id = await localId(chatGptId);
+    await open2(id ? `${LINKS.chatgpt}&projectId=${encodeURIComponent(id)}` : `https://chatgpt.com/g/${chatGptId}/project`);
+  } else if (folder) {
+    await open2(`${LINKS.claude}?folder=${encodeURIComponent(folder)}`);
+  } else {
+    await openProject(url, open2);
+  }
+}
+
 // src/actions/GhosttyWindowAction.ts
 var buttonAssignments = /* @__PURE__ */ new Map();
 var activeActions = /* @__PURE__ */ new Map();
@@ -6731,17 +6830,21 @@ var STATE_IMAGES = {
   working: "images/working",
   running: "images/running",
   notRunning: "images/not-running",
-  launchRandom: "images/launch-random",
+  new: "images/new",
+  start: "images/start",
+  startGhostty: "images/start-ghostty",
+  cancel: "images/cancel",
   workstream: "images/workstream",
   search: "images/search"
 };
-var workstreamModeActive = false;
+var menuActive = false;
 var cachedWorkstreams = [];
-var workstreamModeTimeout = null;
-var workstreamAssignments = /* @__PURE__ */ new Map();
+var menuTimeout = null;
+var menuItems = /* @__PURE__ */ new Map();
 var keyDownTimestamps = /* @__PURE__ */ new Map();
+var START_NAMES = { claude: "Claude Code", claudeChat: "Claude Chat", chatgpt: "ChatGPT", codex: "Codex", ghostty: "Ghostty" };
 var LONG_PRESS_MS = 500;
-var WORKSTREAM_MODE_TIMEOUT_MS = 1e4;
+var MENU_TIMEOUT_MS = 1e4;
 var _GhosttyWindowAction_decorators, _init, _a;
 _GhosttyWindowAction_decorators = [action({ UUID: "com.chfields.ghostty-claude.window" })];
 var GhosttyWindowAction = class extends (_a = SingletonAction) {
@@ -6789,7 +6892,7 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
     activeActions.delete(actionId);
     buttonAssignments.delete(actionId);
     keyDownTimestamps.delete(actionId);
-    workstreamAssignments.delete(actionId);
+    menuItems.delete(actionId);
     lastRenderedState.delete(actionId);
     if (activeActions.size === 0 && stateManager) {
       stateManager.stop();
@@ -6806,7 +6909,7 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
     if (buttonIndex === void 0 || !stateManager) {
       return;
     }
-    if (workstreamModeActive) {
+    if (menuActive) {
       keyDownTimestamps.set(actionId, Date.now());
       return;
     }
@@ -6842,27 +6945,31 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
     if (buttonIndex === void 0 || !stateManager) {
       return;
     }
-    if (workstreamModeActive) {
-      const assignment = workstreamAssignments.get(actionId);
+    if (menuActive) {
+      if (!downTimestamp) return;
+      const assignment = menuItems.get(actionId);
       if (assignment === "search") {
         try {
           await stateManager.openQuickLaunch();
         } catch (err) {
           console.error("Failed to open Quick Launch:", err);
         }
-        this.exitWorkstreamMode();
+        this.exitMenu();
+      } else if (assignment && "start" in assignment) {
+        this.exitMenu();
+        if (assignment.start !== "cancel") await this.startSession(actionInstance, assignment.start);
       } else if (assignment) {
         try {
           lastRenderedState.delete(actionId);
           await this.draw(actionInstance, STATE_IMAGES.workstream, "...");
-          await stateManager.launchWorkstream(assignment.id);
+          await stateManager.launchWorkstream(assignment.workstream.id);
         } catch (err) {
           console.error("Failed to launch workstream:", err);
           await actionInstance.showAlert();
         }
-        this.exitWorkstreamMode();
+        this.exitMenu();
       } else {
-        this.exitWorkstreamMode();
+        this.exitMenu();
       }
       return;
     }
@@ -6877,23 +6984,35 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
     if (pressDuration >= LONG_PRESS_MS) {
       await this.enterWorkstreamMode();
     } else {
-      try {
-        lastRenderedState.delete(actionId);
-        await this.draw(actionInstance, STATE_IMAGES.launchRandom, "");
-        await stateManager.launchRandom();
-        setTimeout(async () => {
-          if (stateManager) {
-            await this.updateButton(actionInstance, buttonIndex, stateManager.getWindows());
-          }
-        }, 500);
-      } catch (err) {
-        console.error("Failed to launch random:", err);
-        await actionInstance.showAlert();
-      }
+      await this.offerApps(actionInstance, buttonIndex);
+    }
+  }
+  /** Show the apps a session can be started in, or start it straight away if there is only one */
+  async offerApps(pressed, pressedIndex) {
+    const apps = availableApps(await stateManager?.isAvailable() ?? false);
+    if (!stateManager || menuActive) return;
+    if (apps.length === 0) return void await pressed.showAlert();
+    if (apps.length === 1) return this.startSession(pressed, apps[0]);
+    const choices = placeChoices([...buttonAssignments.values()], stateManager.getWindows().length, pressedIndex, apps);
+    menuItems.clear();
+    for (const [actionId, index] of buttonAssignments) {
+      const start = choices.get(index);
+      if (start) menuItems.set(actionId, { start });
+    }
+    menuActive = true;
+    this.resetMenuTimeout();
+    await this.renderMenu();
+  }
+  async startSession(button, app) {
+    try {
+      await (app === "ghostty" ? stateManager?.launchRandom() : openNewSession(app));
+    } catch (err) {
+      streamDeck.logger.error(`Could not start a session in ${app}:`, err);
+      await button.showAlert();
     }
   }
   /**
-   * Enter workstream mode: fetch workstreams and assign to dice buttons
+   * Enter workstream mode: fetch workstreams and assign to empty buttons
    */
   async enterWorkstreamMode() {
     if (!stateManager) return;
@@ -6915,44 +7034,44 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
       }
       return;
     }
-    workstreamModeActive = true;
-    workstreamAssignments.clear();
+    menuActive = true;
+    menuItems.clear();
     const windows = stateManager.getWindows();
-    const diceActionIds = [];
+    const emptyActionIds = [];
     for (const [actionId] of activeActions) {
       const idx = buttonAssignments.get(actionId);
       if (idx !== void 0 && idx >= windows.length) {
-        diceActionIds.push(actionId);
+        emptyActionIds.push(actionId);
       }
     }
-    diceActionIds.sort((a, b) => {
+    emptyActionIds.sort((a, b) => {
       const idxA = buttonAssignments.get(a) ?? 0;
       const idxB = buttonAssignments.get(b) ?? 0;
       return idxA - idxB;
     });
-    const needsSearchButton = cachedWorkstreams.length >= diceActionIds.length;
-    const workstreamSlots = needsSearchButton ? diceActionIds.length - 1 : diceActionIds.length;
-    for (let i = 0; i < diceActionIds.length; i++) {
-      const actionId = diceActionIds[i];
+    const needsSearchButton = cachedWorkstreams.length >= emptyActionIds.length;
+    const workstreamSlots = needsSearchButton ? emptyActionIds.length - 1 : emptyActionIds.length;
+    for (let i = 0; i < emptyActionIds.length; i++) {
+      const actionId = emptyActionIds[i];
       if (i < workstreamSlots && i < cachedWorkstreams.length) {
-        workstreamAssignments.set(actionId, cachedWorkstreams[i]);
+        menuItems.set(actionId, { workstream: cachedWorkstreams[i] });
       } else if (needsSearchButton && i === workstreamSlots) {
-        workstreamAssignments.set(actionId, "search");
+        menuItems.set(actionId, "search");
       }
     }
-    await this.renderWorkstreamMode();
-    this.resetWorkstreamModeTimeout();
+    await this.renderMenu();
+    this.resetMenuTimeout();
   }
   /**
-   * Exit workstream mode and restore normal display
+   * Close the menu and restore normal display
    */
-  exitWorkstreamMode() {
-    workstreamModeActive = false;
+  exitMenu() {
+    menuActive = false;
     cachedWorkstreams = [];
-    workstreamAssignments.clear();
-    if (workstreamModeTimeout) {
-      clearTimeout(workstreamModeTimeout);
-      workstreamModeTimeout = null;
+    menuItems.clear();
+    if (menuTimeout) {
+      clearTimeout(menuTimeout);
+      menuTimeout = null;
     }
     if (stateManager) {
       const windows = stateManager.getWindows();
@@ -6960,47 +7079,45 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
     }
   }
   /**
-   * Render workstream mode: show workstream names on purple, search on overflow
+   * Draw the menu on the buttons it uses
    */
-  async renderWorkstreamMode() {
+  async renderMenu() {
     for (const [actionId, actionInstance] of activeActions) {
-      const assignment = workstreamAssignments.get(actionId);
-      if (assignment === "search") {
+      const item = menuItems.get(actionId);
+      if (!item) continue;
+      lastRenderedState.delete(actionId);
+      if (item === "search") {
         await this.draw(actionInstance, STATE_IMAGES.search, "Search");
-      } else if (assignment) {
-        await this.draw(actionInstance, STATE_IMAGES.workstream, assignment.name);
+      } else if ("workstream" in item) {
+        await this.draw(actionInstance, STATE_IMAGES.workstream, item.workstream.name);
+      } else if (item.start === "cancel") {
+        await this.draw(actionInstance, STATE_IMAGES.cancel, "");
+      } else {
+        const logo = item.start === "claudeChat" ? claudeLogo() : item.start === "chatgpt" ? openAiLogo() : item.start === "codex" ? codexLogo() : null;
+        const image = item.start === "ghostty" ? STATE_IMAGES.startGhostty : STATE_IMAGES.start;
+        await actionInstance.setImage(labelImage(iconSvg(image), START_NAMES[item.start], startBadge(item.start, logo)));
       }
     }
   }
   /**
-   * Reset the auto-exit timeout for workstream mode
+   * Restart the time until the menu closes by itself
    */
-  resetWorkstreamModeTimeout() {
-    if (workstreamModeTimeout) {
-      clearTimeout(workstreamModeTimeout);
+  resetMenuTimeout() {
+    if (menuTimeout) {
+      clearTimeout(menuTimeout);
     }
-    workstreamModeTimeout = setTimeout(() => {
-      if (workstreamModeActive) {
-        this.exitWorkstreamMode();
+    menuTimeout = setTimeout(() => {
+      if (menuActive) {
+        this.exitMenu();
       }
-    }, WORKSTREAM_MODE_TIMEOUT_MS);
+    }, MENU_TIMEOUT_MS);
   }
   /**
    * Update all buttons with current window state
    */
   async updateAllButtons(windows) {
-    if (workstreamModeActive) {
-      for (const [actionId, actionInstance] of activeActions) {
-        if (!workstreamAssignments.has(actionId)) {
-          const buttonIndex = buttonAssignments.get(actionId);
-          if (buttonIndex !== void 0) {
-            await this.updateButton(actionInstance, buttonIndex, windows);
-          }
-        }
-      }
-      return;
-    }
     for (const [actionId, actionInstance] of activeActions) {
+      if (menuItems.has(actionId)) continue;
       const buttonIndex = buttonAssignments.get(actionId);
       if (buttonIndex !== void 0) {
         await this.updateButton(actionInstance, buttonIndex, windows);
@@ -7013,10 +7130,10 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
   async updateButton(actionInstance, buttonIndex, windows) {
     const actionId = actionInstance.id;
     if (buttonIndex >= windows.length) {
-      const stateKey2 = "dice";
+      const stateKey2 = "empty";
       if (lastRenderedState.get(actionId) === stateKey2) return;
       lastRenderedState.set(actionId, stateKey2);
-      await this.draw(actionInstance, STATE_IMAGES.launchRandom, "");
+      await this.draw(actionInstance, STATE_IMAGES.new, "");
       return;
     }
     const window = windows[buttonIndex];
@@ -7043,7 +7160,7 @@ var icons = /* @__PURE__ */ new Map();
 function iconSvg(image) {
   let svg = icons.get(image);
   if (svg === void 0) {
-    svg = fs7.readFileSync(path6.join(__dirname, "..", `${image}.svg`), "utf-8");
+    svg = fs8.readFileSync(path6.join(__dirname, "..", `${image}.svg`), "utf-8");
     icons.set(image, svg);
   }
   return svg;
@@ -7115,7 +7232,7 @@ async function openUsagePage(app, open2 = openUrl) {
 
 // src/services/planUsage.ts
 var import_node_child_process6 = require("node:child_process");
-var fs8 = __toESM(require("node:fs"));
+var fs9 = __toESM(require("node:fs"));
 var os5 = __toESM(require("node:os"));
 var path7 = __toESM(require("node:path"));
 var import_node_util5 = require("node:util");
@@ -7141,18 +7258,18 @@ async function readUsage(configDir, run2 = runClaude, baseEnv = process.env) {
   }
 }
 async function runClaude(args, env) {
-  const command = [path7.join(os5.homedir(), ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"].find((file) => fs8.existsSync(file)) ?? "claude";
+  const command = [path7.join(os5.homedir(), ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"].find((file) => fs9.existsSync(file)) ?? "claude";
   const running = (0, import_node_util5.promisify)(import_node_child_process6.execFile)(command, args, { env, cwd: os5.tmpdir(), timeout: 6e4 });
   running.child.stdin?.end();
   return (await running).stdout;
 }
-var COLOURS = { ok: "#22C55E", high: "#F59E0B", full: "#EF4444", old: "#6B7280" };
+var COLOURS2 = { ok: "#22C55E", high: "#F59E0B", full: "#EF4444", old: "#6B7280" };
 function usageImage(usage, old, owner) {
   const fiveHour = usage?.fiveHour;
   const tightest = fiveHour && usage && fiveHour.percent > usage.percent ? fiveHour : usage;
   const levelOf = (limit) => old || !limit ? "old" : limit.percent >= 90 ? "full" : limit.percent >= 70 ? "high" : "ok";
   const bar = (limit, y, height) => `<rect x="16" y="${y}" width="112" height="${height}" rx="${height / 2}" fill="#374151"/>
-<rect x="16" y="${y}" width="${112 * Math.min(limit?.percent ?? 0, 100) / 100}" height="${height}" rx="${height / 2}" fill="${COLOURS[levelOf(limit)]}"/>`;
+<rect x="16" y="${y}" width="${112 * Math.min(limit?.percent ?? 0, 100) / 100}" height="${height}" rx="${height / 2}" fill="${COLOURS2[levelOf(limit)]}"/>`;
   const row = (label, limit, y) => `${svgText(y, 19, label, "#D1D5DB", label.length > 2 ? 40 : 27)}
 ${svgText(y, 23, `${limit.percent}%`, "#FFFFFF", limit.percent >= 100 ? 98 : 104)}
 ${bar(limit, y + 7, 8)}`;
@@ -7223,69 +7340,14 @@ OpenAiUsageAction = __decorateElement(_init2, 0, "OpenAiUsageAction", _OpenAiUsa
 __runInitializers(_init2, 1, OpenAiUsageAction);
 
 // src/services/detect.ts
-var fs9 = __toESM(require("node:fs/promises"));
+var fs10 = __toESM(require("node:fs/promises"));
 var os6 = __toESM(require("node:os"));
 var path8 = __toESM(require("node:path"));
-
-// src/services/project.ts
-function summarizeProject(items, project) {
-  const belongs = ({ id, projectFolder }) => typeof project === "string" ? projectFolder !== void 0 && trimSlash(projectFolder) === trimSlash(project) : project.has(id);
-  const sessions = items.filter(belongs).sort((a, b) => STATE_PRIORITY[b.claudeState] - STATE_PRIORITY[a.claudeState] || a.id.localeCompare(b.id));
-  const top = sessions[0];
-  return {
-    state: top?.claudeState ?? null,
-    count: sessions.length,
-    askingId: top?.claudeState === "asking" ? top.id : null
-  };
-}
-function isNewButton({ name, folder, url }) {
-  return name === void 0 && folder === void 0 && url === void 0;
-}
-function projectId(address2) {
-  return address2?.trim().match(/^https:\/\/claude\.ai\/code\/project\/(chan_\w{6,120})(?:[/?#]|$)/)?.[1];
-}
-function chatGptProjectId(address2) {
-  return address2?.trim().match(/^https:\/\/chatgpt\.com\/g\/(g-p-[0-9a-f]{32})(?:[-/?#]|$)/)?.[1];
-}
-async function openProject(address2, open2 = openUrl) {
-  const id = projectId(address2);
-  if (!id) {
-    throw new Error("Not a Claude project address");
-  }
-  await open2(`claude://code/project/${id}`);
-}
-var COLOURS2 = {
-  asking: "#EF4444",
-  waiting: "#F59E0B",
-  running: "#10B981",
-  working: "#3B82F6",
-  notRunning: "#6B7280",
-  none: "#6B7280"
-};
-var MAX_NAME = 11;
-function projectImage(name, { state, count }, logo = null, nothing = "none on this Mac") {
-  const letters = [...name];
-  const label = letters.length > MAX_NAME ? `${letters.slice(0, MAX_NAME - 1).join("")}\u2026` : name;
-  const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-state="${state ?? "none"}">
-<rect width="144" height="144" rx="16" fill="#1F2937"/>
-${svgText(32, 22, label)}
-<path class="folder" d="M34 52a6 6 0 0 1 6-6h20l8 9h36a6 6 0 0 1 6 6v41a6 6 0 0 1-6 6H40a6 6 0 0 1-6-6z" fill="${COLOURS2[state ?? "none"]}"/>
-${logo ? count > 0 ? drawLogo(logo, 40, 68, 30) : drawLogo(logo, 56, 65, 32) : ""}
-${count > 0 ? svgText(95, 34, String(count), "#FFFFFF", logo ? 89 : 72) : ""}
-${state ? svgText(132, 20, state) : svgText(131, 15, nothing, "#D1D5DB")}
-</svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
-function trimSlash(folder) {
-  return folder.replace(/\/+$/, "");
-}
-
-// src/services/detect.ts
 async function detectProjects(homeDir = os6.homedir()) {
   const file = path8.join(homeDir, "Library", "Application Support", "Claude", "remote-control-state.json");
   let identities;
   try {
-    identities = JSON.parse(await fs9.readFile(file, "utf-8"))?.identities;
+    identities = JSON.parse(await fs10.readFile(file, "utf-8"))?.identities;
   } catch {
     return [];
   }
@@ -7308,10 +7370,10 @@ function pickUnused(projects, buttons) {
 }
 async function detectAccounts(homeDir = os6.homedir()) {
   const accounts = [{ configDir: "", name: "Default (~/.claude)" }];
-  const names = await fs9.readdir(homeDir).catch(() => []);
+  const names = await fs10.readdir(homeDir).catch(() => []);
   for (const name of names.filter((n) => n.startsWith(".claude-")).sort()) {
     const configDir = path8.join(homeDir, name);
-    if (await fs9.access(path8.join(configDir, ".claude.json")).then(() => true, () => false)) {
+    if (await fs10.access(path8.join(configDir, ".claude.json")).then(() => true, () => false)) {
       accounts.push({ configDir, name: `~/${name}` });
     }
   }
@@ -7343,6 +7405,12 @@ var OpenAiProjects = class {
   /** Every chat and thread in a project, newest first */
   chats(nowMs = Date.now()) {
     return this.cached.get(nowMs);
+  }
+  /** The app's own id for a ChatGPT project, if it is set up on this Mac */
+  async localId(project) {
+    const { "local-projects": local } = await this.readSettings().catch(() => ({}));
+    const id = values2(local).find(({ chatGptBacking }) => chatGptBacking?.projectId === project)?.id;
+    return typeof id === "string" ? id : void 0;
   }
   async readChats() {
     const [settings, rows] = await Promise.all([
@@ -7388,6 +7456,7 @@ function values2(value) {
 
 // src/actions/ProjectAction.ts
 var POLL_MS = 1e3;
+var HOLD_MS = 500;
 var _ProjectAction_decorators, _init3, _a3;
 _ProjectAction_decorators = [action({ UUID: "com.chfields.ghostty-claude.project" })];
 var ProjectAction = class extends (_a3 = SingletonAction) {
@@ -7399,6 +7468,8 @@ var ProjectAction = class extends (_a3 = SingletonAction) {
     this.buttons = /* @__PURE__ */ new Map();
     this.timer = null;
     this.polling = false;
+    /** Buttons held down, but not yet for long enough to start a session */
+    this.holds = /* @__PURE__ */ new Map();
   }
   async onWillAppear(ev) {
     this.buttons.set(ev.action.id, { button: ev.action, settings: ev.payload.settings, shown: "" });
@@ -7417,23 +7488,42 @@ var ProjectAction = class extends (_a3 = SingletonAction) {
     await ev.action.sendToPropertyInspector({ projects: await this.detectAll() });
   }
   onWillDisappear(ev) {
+    this.endHold(ev.action.id);
     this.buttons.delete(ev.action.id);
     if (this.buttons.size === 0 && this.timer) {
       clearInterval(this.timer);
       this.timer = null;
     }
   }
-  async onKeyDown(ev) {
-    const { folder, url } = ev.payload.settings;
-    const chatGptId = chatGptProjectId(url);
+  /** Held long enough, it starts a session without waiting to be let go */
+  onKeyDown(ev) {
+    this.endHold(ev.action.id);
+    this.holds.set(ev.action.id, setTimeout(() => {
+      this.holds.delete(ev.action.id);
+      void this.attempt(ev.action, () => startInProject(ev.payload.settings, (id) => this.openAiProjects.localId(id)));
+    }, HOLD_MS));
+  }
+  async onKeyUp(ev) {
+    if (this.endHold(ev.action.id)) await this.attempt(ev.action, () => this.open(ev.payload.settings));
+  }
+  /** @returns whether the button was still waiting to count as held */
+  endHold(id) {
+    clearTimeout(this.holds.get(id));
+    return this.holds.delete(id);
+  }
+  async attempt(button, run2) {
     try {
-      if (chatGptId) return await this.openChatGptProject(chatGptId);
-      const { askingId } = summarizeProject(await this.sessions.getSessions(), folder ?? "");
-      await (askingId ? openDesktopSession(askingId) : openProject(url));
+      await run2();
     } catch (err) {
       streamDeck.logger.warn(`Could not open the project: ${err}`);
-      await ev.action.showAlert();
+      await button.showAlert();
     }
+  }
+  async open({ folder, url }) {
+    const chatGptId = chatGptProjectId(url);
+    if (chatGptId) return this.openChatGptProject(chatGptId);
+    const { askingId } = summarizeProject(await this.sessions.getSessions(), folder ?? "");
+    await (askingId ? openDesktopSession(askingId) : openProject(url));
   }
   async openChatGptProject(id) {
     const chats = (await this.openAiProjects.chats()).filter((chat2) => chat2.project === id);

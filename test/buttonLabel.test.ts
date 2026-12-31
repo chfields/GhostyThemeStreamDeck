@@ -41,7 +41,7 @@ test('without a name the icon is unchanged', () => {
 
 test('every state image can take a label', () => {
   const dir = 'com.chfields.ghostty-claude.sdPlugin/images';
-  for (const name of ['asking', 'waiting', 'working', 'running', 'not-running', 'workstream', 'search', 'launch-random']) {
+  for (const name of ['asking', 'waiting', 'working', 'running', 'not-running', 'workstream', 'search', 'new']) {
     const image = labelImage(fs.readFileSync(`${dir}/${name}.svg`, 'utf-8'), 'Name');
     assert.match(decodeURIComponent(image), />Name<\/text>\s*<\/svg>\s*$/, name);
   }

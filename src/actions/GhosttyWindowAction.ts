@@ -13,7 +13,8 @@ import { WindowStateManager } from '../services/WindowStateManager';
 import { WorkstreamInfo } from '../services/ThemePickerClient';
 import { DeckItem } from '../services/desktopSessions';
 import { labelImage } from '../services/buttonLabel';
-import { claudeCodeBadge, codexLogo, openAiBadge, openAiLogo } from '../services/appLogos';
+import { claudeCodeBadge, claudeLogo, codexLogo, openAiBadge, openAiLogo, startBadge } from '../services/appLogos';
+import { availableApps, openNewSession, placeChoices, StartApp, StartChoice } from '../services/startSession';
 
 // Map of action ID to assigned window index
 const buttonAssignments = new Map<string, number>();
@@ -37,22 +38,27 @@ const STATE_IMAGES: Record<string, string> = {
   working: 'images/working',
   running: 'images/running',
   notRunning: 'images/not-running',
-  launchRandom: 'images/launch-random',
+  new: 'images/new',
+  start: 'images/start',
+  startGhostty: 'images/start-ghostty',
+  cancel: 'images/cancel',
   workstream: 'images/workstream',
   search: 'images/search',
 };
 
-// --- Workstream mode state ---
-let workstreamModeActive = false;
+// --- Menu state: buttons temporarily showing workstreams, or apps to start a session in ---
+let menuActive = false;
 let cachedWorkstreams: WorkstreamInfo[] = [];
-let workstreamModeTimeout: ReturnType<typeof setTimeout> | null = null;
-// Maps action ID -> assigned workstream or 'search' sentinel
-const workstreamAssignments = new Map<string, WorkstreamInfo | 'search'>();
+let menuTimeout: ReturnType<typeof setTimeout> | null = null;
+// Maps action ID -> what the button does while the menu is showing
+type MenuItem = { workstream: WorkstreamInfo } | { start: StartChoice } | 'search';
+const menuItems = new Map<string, MenuItem>();
 // Maps action ID -> keyDown timestamp for long-press detection
 const keyDownTimestamps = new Map<string, number>();
 
+const START_NAMES: Record<StartApp, string> = { claude: 'Claude Code', claudeChat: 'Claude Chat', chatgpt: 'ChatGPT', codex: 'Codex', ghostty: 'Ghostty' };
 const LONG_PRESS_MS = 500;
-const WORKSTREAM_MODE_TIMEOUT_MS = 10000;
+const MENU_TIMEOUT_MS = 10000;
 
 @action({ UUID: 'com.chfields.ghostty-claude.window' })
 export class GhosttyWindowAction extends SingletonAction {
@@ -122,7 +128,7 @@ export class GhosttyWindowAction extends SingletonAction {
     activeActions.delete(actionId);
     buttonAssignments.delete(actionId);
     keyDownTimestamps.delete(actionId);
-    workstreamAssignments.delete(actionId);
+    menuItems.delete(actionId);
     lastRenderedState.delete(actionId);
 
     // Stop state manager if no buttons left
@@ -144,8 +150,8 @@ export class GhosttyWindowAction extends SingletonAction {
       return;
     }
 
-    if (workstreamModeActive) {
-      // In workstream mode: just record timestamp (action on key up)
+    if (menuActive) {
+      // With the menu showing: just record timestamp (action on key up)
       keyDownTimestamps.set(actionId, Date.now());
       return;
     }
@@ -169,7 +175,7 @@ export class GhosttyWindowAction extends SingletonAction {
         await actionInstance.showAlert();
       }
     } else {
-      // Dice button: record timestamp, defer action to onKeyUp for long-press detection
+      // Empty button: record timestamp, defer action to onKeyUp for long-press detection
       keyDownTimestamps.set(actionId, Date.now());
     }
   }
@@ -189,9 +195,9 @@ export class GhosttyWindowAction extends SingletonAction {
       return;
     }
 
-    if (workstreamModeActive) {
-      // In workstream mode: execute the assignment
-      const assignment = workstreamAssignments.get(actionId);
+    if (menuActive) {
+      if (!downTimestamp) return; // pressed before the menu opened
+      const assignment = menuItems.get(actionId);
 
       if (assignment === 'search') {
         // Search button: open Quick Launch panel
@@ -200,26 +206,29 @@ export class GhosttyWindowAction extends SingletonAction {
         } catch (err) {
           console.error('Failed to open Quick Launch:', err);
         }
-        this.exitWorkstreamMode();
+        this.exitMenu();
+      } else if (assignment && 'start' in assignment) {
+        this.exitMenu();
+        if (assignment.start !== 'cancel') await this.startSession(actionInstance, assignment.start);
       } else if (assignment) {
         // Workstream button: launch the workstream
         try {
           lastRenderedState.delete(actionId);
           await this.draw(actionInstance, STATE_IMAGES.workstream, '...');
-          await stateManager.launchWorkstream(assignment.id);
+          await stateManager.launchWorkstream(assignment.workstream.id);
         } catch (err) {
           console.error('Failed to launch workstream:', err);
           await actionInstance.showAlert();
         }
-        this.exitWorkstreamMode();
+        this.exitMenu();
       } else {
-        // Window button pressed during workstream mode: exit mode
-        this.exitWorkstreamMode();
+        // Not part of the menu: close it
+        this.exitMenu();
       }
       return;
     }
 
-    // Normal mode: only dice buttons reach onKeyUp (window buttons acted on keyDown)
+    // Normal mode: only empty buttons reach onKeyUp (window buttons acted on keyDown)
     if (!downTimestamp) {
       return;
     }
@@ -233,28 +242,42 @@ export class GhosttyWindowAction extends SingletonAction {
     const pressDuration = Date.now() - downTimestamp;
 
     if (pressDuration >= LONG_PRESS_MS) {
-      // Long press on dice button: enter workstream mode
+      // Long press on an empty button: enter workstream mode
       await this.enterWorkstreamMode();
     } else {
-      // Short press on dice button: launch random
-      try {
-        lastRenderedState.delete(actionId);
-        await this.draw(actionInstance, STATE_IMAGES.launchRandom, '');
-        await stateManager.launchRandom();
-        setTimeout(async () => {
-          if (stateManager) {
-            await this.updateButton(actionInstance, buttonIndex, stateManager.getWindows());
-          }
-        }, 500);
-      } catch (err) {
-        console.error('Failed to launch random:', err);
-        await actionInstance.showAlert();
-      }
+      await this.offerApps(actionInstance, buttonIndex);
+    }
+  }
+
+  /** Show the apps a session can be started in, or start it straight away if there is only one */
+  private async offerApps(pressed: Action, pressedIndex: number): Promise<void> {
+    const apps = availableApps(await stateManager?.isAvailable() ?? false);
+    if (!stateManager || menuActive) return; // changed while checking
+    if (apps.length === 0) return void await pressed.showAlert();
+    if (apps.length === 1) return this.startSession(pressed, apps[0]);
+
+    const choices = placeChoices([...buttonAssignments.values()], stateManager.getWindows().length, pressedIndex, apps);
+    menuItems.clear();
+    for (const [actionId, index] of buttonAssignments) {
+      const start = choices.get(index);
+      if (start) menuItems.set(actionId, { start });
+    }
+    menuActive = true;
+    this.resetMenuTimeout();
+    await this.renderMenu();
+  }
+
+  private async startSession(button: Action, app: StartApp): Promise<void> {
+    try {
+      await (app === 'ghostty' ? stateManager?.launchRandom() : openNewSession(app));
+    } catch (err) {
+      streamDeck.logger.error(`Could not start a session in ${app}:`, err);
+      await button.showAlert();
     }
   }
 
   /**
-   * Enter workstream mode: fetch workstreams and assign to dice buttons
+   * Enter workstream mode: fetch workstreams and assign to empty buttons
    */
   private async enterWorkstreamMode(): Promise<void> {
     if (!stateManager) return;
@@ -283,56 +306,56 @@ export class GhosttyWindowAction extends SingletonAction {
       return;
     }
 
-    workstreamModeActive = true;
-    workstreamAssignments.clear();
+    menuActive = true;
+    menuItems.clear();
 
-    // Find dice buttons (those beyond window count)
+    // Find empty buttons (those beyond window count)
     const windows = stateManager.getWindows();
-    const diceActionIds: string[] = [];
+    const emptyActionIds: string[] = [];
 
     for (const [actionId] of activeActions) {
       const idx = buttonAssignments.get(actionId);
       if (idx !== undefined && idx >= windows.length) {
-        diceActionIds.push(actionId);
+        emptyActionIds.push(actionId);
       }
     }
 
-    // Sort dice buttons by their button index for consistent ordering
-    diceActionIds.sort((a, b) => {
+    // Sort empty buttons by their button index for consistent ordering
+    emptyActionIds.sort((a, b) => {
       const idxA = buttonAssignments.get(a) ?? 0;
       const idxB = buttonAssignments.get(b) ?? 0;
       return idxA - idxB;
     });
 
-    // Assign workstreams to dice buttons
-    const needsSearchButton = cachedWorkstreams.length >= diceActionIds.length;
-    const workstreamSlots = needsSearchButton ? diceActionIds.length - 1 : diceActionIds.length;
+    // Assign workstreams to empty buttons
+    const needsSearchButton = cachedWorkstreams.length >= emptyActionIds.length;
+    const workstreamSlots = needsSearchButton ? emptyActionIds.length - 1 : emptyActionIds.length;
 
-    for (let i = 0; i < diceActionIds.length; i++) {
-      const actionId = diceActionIds[i];
+    for (let i = 0; i < emptyActionIds.length; i++) {
+      const actionId = emptyActionIds[i];
       if (i < workstreamSlots && i < cachedWorkstreams.length) {
-        workstreamAssignments.set(actionId, cachedWorkstreams[i]);
+        menuItems.set(actionId, { workstream: cachedWorkstreams[i] });
       } else if (needsSearchButton && i === workstreamSlots) {
-        workstreamAssignments.set(actionId, 'search');
+        menuItems.set(actionId, 'search');
       }
-      // Remaining dice buttons (if any) get no assignment — pressing exits mode
+      // Remaining empty buttons (if any) get no assignment — pressing exits mode
     }
 
-    await this.renderWorkstreamMode();
-    this.resetWorkstreamModeTimeout();
+    await this.renderMenu();
+    this.resetMenuTimeout();
   }
 
   /**
-   * Exit workstream mode and restore normal display
+   * Close the menu and restore normal display
    */
-  private exitWorkstreamMode(): void {
-    workstreamModeActive = false;
+  private exitMenu(): void {
+    menuActive = false;
     cachedWorkstreams = [];
-    workstreamAssignments.clear();
+    menuItems.clear();
 
-    if (workstreamModeTimeout) {
-      clearTimeout(workstreamModeTimeout);
-      workstreamModeTimeout = null;
+    if (menuTimeout) {
+      clearTimeout(menuTimeout);
+      menuTimeout = null;
     }
 
     // Restore normal display
@@ -343,54 +366,47 @@ export class GhosttyWindowAction extends SingletonAction {
   }
 
   /**
-   * Render workstream mode: show workstream names on purple, search on overflow
+   * Draw the menu on the buttons it uses
    */
-  private async renderWorkstreamMode(): Promise<void> {
+  private async renderMenu(): Promise<void> {
     for (const [actionId, actionInstance] of activeActions) {
-      const assignment = workstreamAssignments.get(actionId);
-
-      if (assignment === 'search') {
+      const item = menuItems.get(actionId);
+      if (!item) continue; // keeps showing its session
+      lastRenderedState.delete(actionId); // so it is drawn again when the menu closes
+      if (item === 'search') {
         await this.draw(actionInstance, STATE_IMAGES.search, 'Search');
-      } else if (assignment) {
-        await this.draw(actionInstance, STATE_IMAGES.workstream, assignment.name);
+      } else if ('workstream' in item) {
+        await this.draw(actionInstance, STATE_IMAGES.workstream, item.workstream.name);
+      } else if (item.start === 'cancel') {
+        await this.draw(actionInstance, STATE_IMAGES.cancel, '');
+      } else {
+        const logo = item.start === 'claudeChat' ? claudeLogo() : item.start === 'chatgpt' ? openAiLogo() : item.start === 'codex' ? codexLogo() : null;
+        const image = item.start === 'ghostty' ? STATE_IMAGES.startGhostty : STATE_IMAGES.start;
+        await actionInstance.setImage(labelImage(iconSvg(image), START_NAMES[item.start], startBadge(item.start, logo)));
       }
-      // Window buttons keep their current display (not in workstreamAssignments)
     }
   }
 
   /**
-   * Reset the auto-exit timeout for workstream mode
+   * Restart the time until the menu closes by itself
    */
-  private resetWorkstreamModeTimeout(): void {
-    if (workstreamModeTimeout) {
-      clearTimeout(workstreamModeTimeout);
+  private resetMenuTimeout(): void {
+    if (menuTimeout) {
+      clearTimeout(menuTimeout);
     }
-    workstreamModeTimeout = setTimeout(() => {
-      if (workstreamModeActive) {
-        this.exitWorkstreamMode();
+    menuTimeout = setTimeout(() => {
+      if (menuActive) {
+        this.exitMenu();
       }
-    }, WORKSTREAM_MODE_TIMEOUT_MS);
+    }, MENU_TIMEOUT_MS);
   }
 
   /**
    * Update all buttons with current window state
    */
   private async updateAllButtons(windows: DeckItem[]): Promise<void> {
-    // Don't stomp workstream mode display
-    if (workstreamModeActive) {
-      // Only update window buttons (those not in workstream assignments)
-      for (const [actionId, actionInstance] of activeActions) {
-        if (!workstreamAssignments.has(actionId)) {
-          const buttonIndex = buttonAssignments.get(actionId);
-          if (buttonIndex !== undefined) {
-            await this.updateButton(actionInstance, buttonIndex, windows);
-          }
-        }
-      }
-      return;
-    }
-
     for (const [actionId, actionInstance] of activeActions) {
+      if (menuItems.has(actionId)) continue; // showing the menu
       const buttonIndex = buttonAssignments.get(actionId);
       if (buttonIndex !== undefined) {
         await this.updateButton(actionInstance, buttonIndex, windows);
@@ -409,10 +425,10 @@ export class GhosttyWindowAction extends SingletonAction {
     const actionId = actionInstance.id;
 
     if (buttonIndex >= windows.length) {
-      const stateKey = 'dice';
+      const stateKey = 'empty';
       if (lastRenderedState.get(actionId) === stateKey) return;
       lastRenderedState.set(actionId, stateKey);
-      await this.draw(actionInstance, STATE_IMAGES.launchRandom, '');
+      await this.draw(actionInstance, STATE_IMAGES.new, '');
       return;
     }
 
