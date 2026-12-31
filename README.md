@@ -26,7 +26,11 @@ Use any of them on its own or all together. Session information is read from fil
 
 ## Installation
 
-Download the `.streamDeckPlugin` file from the [latest release](https://github.com/chfields/streamdeck-session-access/releases/latest) and double-click it. The buttons are then under Session Access in the action list.
+1. Download `com.chfields.ghostty-claude.streamDeckPlugin` from the [latest release](https://github.com/chfields/streamdeck-session-access/releases/latest)
+2. Double-click it, and confirm in Stream Deck
+3. Drag the buttons you want from **Session Access** in the action list onto your keys
+
+To update, install the newer version the same way. Your buttons stay where they are.
 
 ### From source
 
