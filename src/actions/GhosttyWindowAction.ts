@@ -13,7 +13,7 @@ import { WindowStateManager } from '../services/WindowStateManager';
 import { WorkstreamInfo } from '../services/ThemePickerClient';
 import { DeckItem } from '../services/desktopSessions';
 import { labelImage } from '../services/buttonLabel';
-import { openAiBadge, openAiLogo } from '../services/appLogos';
+import { claudeBadge, claudeLogo, openAiBadge, openAiLogo } from '../services/appLogos';
 
 // Map of action ID to assigned window index
 const buttonAssignments = new Map<string, number>();
@@ -436,7 +436,9 @@ export class GhosttyWindowAction extends SingletonAction {
 
   /** Draw a button: its icon with a name over it, in the same font as the project button */
   private async draw(actionInstance: Action, image: string, title: string, item?: DeckItem): Promise<void> {
-    const badge = item?.openai ? openAiBadge(item.openai, openAiLogo(), item.claudeState === 'waiting') : '';
+    const badge = !item ? ''
+      : item.openai ? openAiBadge(item.openai, openAiLogo(), item.claudeState === 'waiting')
+        : claudeBadge(item.claudeState, claudeLogo());
     await actionInstance.setImage(labelImage(iconSvg(image), title, badge));
   }
 }

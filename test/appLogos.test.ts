@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as zlib from 'node:zlib';
-import { openAiBadge, whiten } from '../src/services/appLogos';
+import { claudeBadge, openAiBadge, whiten } from '../src/services/appLogos';
 import { labelImage } from '../src/services/buttonLabel';
 
 function chunk(type: string, data: Buffer): Buffer {
@@ -59,4 +59,11 @@ test('without the logo there is a label instead', () => {
 
 test('a badge is drawn even on a button with no name', () => {
   assert.match(decodeURIComponent(labelImage('<svg></svg>', '', '<g id="b"/>')), /<g id="b"\/>\s*<\/svg>$/);
+});
+
+test('Claude sessions have the logo unless their icon already shows Claude, or it isn\'t running', () => {
+  const logo = { white: 'data:image/png;base64,AAA', dark: 'data:image/png;base64,BBB' };
+  for (const state of ['asking', 'working', 'running'] as const) assert.match(claudeBadge(state, logo), /AAA/);
+  for (const state of ['waiting', 'notRunning'] as const) assert.equal(claudeBadge(state, logo), '');
+  assert.equal(claudeBadge('working', null), '');
 });

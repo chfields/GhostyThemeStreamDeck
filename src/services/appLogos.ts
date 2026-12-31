@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as zlib from 'node:zlib';
-import { OpenAiKind } from './desktopSessions';
+import { ClaudeState, OpenAiKind } from './desktopSessions';
 import { svgText } from './svgText';
 
 /** A logo as image addresses, in white and in the app's own near-black */
@@ -46,6 +46,12 @@ export function openAiBadge(kind: OpenAiKind, logo: Logo | null, large = false):
   const label = (text: string, x: number) => `${svgText(132.5, 13, text, '#1F2937', x + 1.5)}\n${svgText(131, 13, text, '#FFFFFF', x)}`;
   if (!logo) return kind === 'codex' ? label('Codex', 28) : label('GPT', 24);
   return `${large ? drawLogo(logo, 50, 84, 44) : drawLogo(logo, 9, 105, 30)}${kind === 'codex' ? `\n${label('Codex', 115)}` : ''}`;
+}
+
+/** What marks a button as Claude. The waiting icon is Claude's mascot, so it needs no logo. */
+export function claudeBadge(state: ClaudeState, logo: Logo | null): string {
+  // Slightly larger than OpenAI's, because the file has a wider margin around the logo
+  return logo && state !== 'waiting' && state !== 'notRunning' ? drawLogo(logo, 6, 102, 36) : '';
 }
 
 /** Make every pixel of a PNG white, keeping its transparency. Null unless it is 8-bit RGBA. */
