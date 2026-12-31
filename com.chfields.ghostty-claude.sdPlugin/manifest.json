@@ -1,4 +1,5 @@
 {
+  "UUID": "com.chfields.ghostty-claude",
   "SDKVersion": 2,
   "Author": "chfields",
   "CodePath": "bin/plugin.js",
@@ -15,11 +16,10 @@
     }
   ],
   "Software": {
-    "MinimumVersion": "6.0"
+    "MinimumVersion": "6.4"
   },
   "Nodejs": {
-    "Version": "20",
-    "Debug": "enabled"
+    "Version": "20"
   },
   "Actions": [
     {
@@ -29,7 +29,7 @@
         {
           "Image": "images/not-running",
           "TitleAlignment": "top",
-          "FontSize": "14"
+          "FontSize": 14
         }
       ],
       "Tooltip": "Shows what a Ghostty window, Claude session, ChatGPT chat or Codex thread is doing. Press to open it.",

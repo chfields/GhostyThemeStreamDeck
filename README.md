@@ -21,10 +21,14 @@ Use any of them on its own or all together. Session information is read from fil
 ## Requirements
 
 - A Mac with macOS 11.0 or later. Windows isn't supported: the plugin relies on where the apps keep their files on a Mac, and on commands built into macOS.
-- [Elgato Stream Deck](https://www.elgato.com/stream-deck) with Stream Deck software v6.0+
+- [Elgato Stream Deck](https://www.elgato.com/stream-deck) with Stream Deck software v6.4+
 - At least one of the apps above
 
 ## Installation
+
+Download the `.streamDeckPlugin` file from the [latest release](https://github.com/chfields/streamdeck-session-access/releases/latest) and double-click it. The buttons are then under Session Access in the action list.
+
+### From source
 
 ```bash
 git clone https://github.com/chfields/streamdeck-session-access.git
@@ -34,7 +38,7 @@ npm run build
 make install
 ```
 
-Then restart Stream Deck. The buttons are under Session Access in the action list.
+Then restart Stream Deck.
 
 ### Optional: GhosttyThemePicker
 
