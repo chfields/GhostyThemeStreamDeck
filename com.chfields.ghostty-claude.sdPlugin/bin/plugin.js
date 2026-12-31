@@ -5034,8 +5034,8 @@ var DeviceClient = class {
   }
 };
 var __isDebugMode = void 0;
-function get(path10, source) {
-  const props = path10.split(".");
+function get(path11, source) {
+  const props = path11.split(".");
   return props.reduce((obj, prop) => obj && obj[prop], source);
 }
 function isDebugMode() {
@@ -5395,11 +5395,11 @@ function getManifest() {
   return manifest ??= readManifest();
 }
 function readManifest() {
-  const path10 = (0, import_node_path.join)(process.cwd(), "manifest.json");
-  if (!(0, import_node_fs.existsSync)(path10)) {
+  const path11 = (0, import_node_path.join)(process.cwd(), "manifest.json");
+  if (!(0, import_node_fs.existsSync)(path11)) {
     throw new Error("Failed to read manifest.json as the file does not exist.");
   }
-  return JSON.parse((0, import_node_fs.readFileSync)(path10, {
+  return JSON.parse((0, import_node_fs.readFileSync)(path11, {
     encoding: "utf-8",
     flag: "r"
   }).toString());
@@ -5815,7 +5815,7 @@ var ThemePickerClient = class {
   /**
    * Make an HTTP request to the API
    */
-  request(method, path10) {
+  request(method, path11) {
     return new Promise(async (resolve3, reject) => {
       const port = await this.getPort();
       if (!port) {
@@ -5825,7 +5825,7 @@ var ThemePickerClient = class {
       const options = {
         hostname: "localhost",
         port,
-        path: path10,
+        path: path11,
         method,
         headers: {
           "Content-Type": "application/json"
@@ -7582,11 +7582,216 @@ function once(read) {
   return () => result ??= read();
 }
 
+// src/services/skydive.ts
+var import_node_child_process7 = require("node:child_process");
+var fs11 = __toESM(require("node:fs"));
+var os8 = __toESM(require("node:os"));
+var path10 = __toESM(require("node:path"));
+var import_node_util6 = require("node:util");
+var SPEAK = "Speak to Skydive";
+var CANCEL = "Cancel voice connection";
+var MUTE = "Mute microphone";
+var UNMUTE = "Unmute microphone";
+var STOP = "Stop Skydive";
+var SCRIPT = `
+function run([press]) {
+  const app = Application('System Events').processes.whose({ bundleIdentifier: 'com.openai.sky.dive' });
+  if (app.length === 0) return '[]';
+  const buttons = [];
+  const walk = (element, depth) => {
+    for (const child of element.uiElements()) {
+      if (child.role() === 'AXButton') buttons.push([child.description() || child.title() || '', child]);
+      else if (depth < 8) walk(child, depth + 1);
+    }
+  };
+  for (const window of app[0].windows()) if (window.name() === 'Skydive Launcher') walk(window, 0);
+  if (press) {
+    const found = buttons.find(([name]) => name === press);
+    if (!found) throw new Error('No button named ' + press);
+    found[1].actions.byName('AXPress').perform();
+  }
+  return JSON.stringify(buttons.map(([name]) => name));
+}`;
+async function useControls(press) {
+  const { stdout } = await (0, import_node_util6.promisify)(import_node_child_process7.execFile)(
+    "/usr/bin/osascript",
+    ["-l", "JavaScript", "-e", SCRIPT, ...press ? [press] : []],
+    { timeout: 5e3 }
+  );
+  return JSON.parse(stdout);
+}
+var isInstalled = () => fs11.existsSync(path10.join(os8.homedir(), ".codex", "skydive", "Skydive.app"));
+var Skydive = class {
+  constructor(installed = isInstalled, control = useControls, open2 = openUrl) {
+    this.installed = installed;
+    this.control = control;
+    this.open = open2;
+  }
+  async state() {
+    if (!this.installed()) return "missing";
+    let names;
+    try {
+      names = await this.control();
+    } catch (error) {
+      if (/assistive access|not authori[sz]ed|-25211|-1719|-1743/i.test(String(error))) return "noAccess";
+      throw error;
+    }
+    if (names.includes(MUTE)) return "listening";
+    if (names.includes(UNMUTE)) return "muted";
+    if (names.includes(CANCEL)) return "connecting";
+    return names.includes(SPEAK) ? "off" : "closed";
+  }
+  /** Open Skydive, or turn its microphone on or off */
+  async press() {
+    switch (await this.state()) {
+      case "missing":
+        throw new Error("Skydive isn't installed");
+      case "closed":
+      case "noAccess":
+        await this.open("codex://skydive");
+        break;
+      case "off":
+        await this.control(SPEAK);
+        break;
+      case "connecting":
+        await this.control(CANCEL);
+        break;
+      case "listening":
+        await this.control(MUTE);
+        break;
+      case "muted":
+        await this.control(UNMUTE);
+        break;
+    }
+  }
+  /** Stop what Skydive is doing, and its microphone */
+  async stop() {
+    const state = await this.state();
+    if (state === "listening" || state === "muted" || state === "connecting") await this.control(STOP);
+  }
+};
+var LOOKS = {
+  missing: ["#6B7280", "not installed"],
+  noAccess: ["#F59E0B", "needs access"],
+  unknown: ["#F59E0B", "can't read"],
+  closed: ["#6B7280", "press to open"],
+  off: ["#6B7280", "mic off"],
+  connecting: ["#3B82F6", "connecting"],
+  listening: ["#EF4444", "listening"],
+  muted: ["#6B7280", "muted"]
+};
+function skydiveImage(state) {
+  const [color, label] = LOOKS[state];
+  const slash = "M46 48l52 56";
+  const maybeLive = state === "listening" || state === "noAccess" || state === "unknown";
+  return `data:image/svg+xml,${encodeURIComponent(`<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg">
+<rect width="144" height="144" rx="16" fill="${state === "listening" ? color : "#1F2937"}"/>
+${svgText(32, 22, "Skydive")}
+<g fill="none" stroke="${state === "listening" ? "#FFFFFF" : color}" stroke-width="5" stroke-linecap="round">
+<rect x="61" y="46" width="22" height="36" rx="11" fill="${state === "listening" ? "#FFFFFF" : color}"/>
+<path d="M50 70a22 22 0 0 0 44 0M72 92v12M60 105h24"/>
+${maybeLive ? "" : `<path d="${slash}" stroke="#1F2937" stroke-width="13"/><path class="slash" d="${slash}"/>`}
+</g>
+${svgText(131, 17, label)}
+</svg>`)}`;
+}
+
+// src/actions/SkydiveAction.ts
+var POLL_MS2 = 2e3;
+var HOLD_MS2 = 500;
+var _SkydiveAction_decorators, _init4, _a4;
+_SkydiveAction_decorators = [action({ UUID: "com.chfields.ghostty-claude.skydive" })];
+var SkydiveAction = class extends (_a4 = SingletonAction) {
+  constructor() {
+    super(...arguments);
+    this.skydive = new Skydive();
+    this.buttons = /* @__PURE__ */ new Map();
+    /** Buttons held down, but not yet for long enough to stop Skydive */
+    this.holds = /* @__PURE__ */ new Map();
+    this.timer = null;
+    this.polling = false;
+    this.busy = false;
+    this.problem = "";
+  }
+  async onWillAppear(ev) {
+    this.buttons.set(ev.action.id, { button: ev.action, shown: "" });
+    this.timer ??= setInterval(() => void this.poll(), POLL_MS2);
+    await this.poll();
+  }
+  onWillDisappear(ev) {
+    this.endHold(ev.action.id);
+    this.buttons.delete(ev.action.id);
+    if (this.buttons.size === 0 && this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+  onKeyDown(ev) {
+    this.endHold(ev.action.id);
+    this.holds.set(ev.action.id, setTimeout(() => {
+      this.holds.delete(ev.action.id);
+      void this.attempt(ev.action, () => this.skydive.stop());
+    }, HOLD_MS2));
+  }
+  async onKeyUp(ev) {
+    if (this.endHold(ev.action.id)) await this.attempt(ev.action, () => this.skydive.press());
+  }
+  /** @returns whether the button was still waiting to count as held */
+  endHold(id) {
+    clearTimeout(this.holds.get(id));
+    return this.holds.delete(id);
+  }
+  /** One at a time, so a quick second press can't act on a state that is about to change */
+  async attempt(button, run2) {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      await run2();
+    } catch (error) {
+      streamDeck.logger.warn(`Could not control Skydive: ${error}`);
+      await button.showAlert();
+    } finally {
+      this.busy = false;
+    }
+    await this.poll();
+  }
+  async poll() {
+    if (this.polling) return;
+    this.polling = true;
+    try {
+      const image = skydiveImage(await this.readState());
+      for (const entry of this.buttons.values()) {
+        if (entry.shown === image) continue;
+        await entry.button.setImage(image);
+        entry.shown = image;
+      }
+    } catch (error) {
+      streamDeck.logger.warn(`Could not draw the Skydive button: ${error}`);
+    } finally {
+      this.polling = false;
+    }
+  }
+  async readState() {
+    try {
+      const state = await this.skydive.state();
+      this.problem = "";
+      return state;
+    } catch (error) {
+      if (this.problem !== String(error)) streamDeck.logger.warn(`Could not read Skydive: ${error}`);
+      this.problem = String(error);
+      return "unknown";
+    }
+  }
+};
+_init4 = __decoratorStart(_a4);
+SkydiveAction = __decorateElement(_init4, 0, "SkydiveAction", _SkydiveAction_decorators, SkydiveAction);
+__runInitializers(_init4, 1, SkydiveAction);
+
 // src/actions/UsageAction.ts
 var REFRESH_MS2 = 10 * 60 * 1e3;
-var _UsageAction_decorators, _init4, _a4;
+var _UsageAction_decorators, _init5, _a5;
 _UsageAction_decorators = [action({ UUID: "com.chfields.ghostty-claude.usage" })];
-var UsageAction = class extends (_a4 = SingletonAction) {
+var UsageAction = class extends (_a5 = SingletonAction) {
   constructor() {
     super(...arguments);
     this.buttons = /* @__PURE__ */ new Map();
@@ -7649,9 +7854,9 @@ var UsageAction = class extends (_a4 = SingletonAction) {
     }
   }
 };
-_init4 = __decoratorStart(_a4);
-UsageAction = __decorateElement(_init4, 0, "UsageAction", _UsageAction_decorators, UsageAction);
-__runInitializers(_init4, 1, UsageAction);
+_init5 = __decoratorStart(_a5);
+UsageAction = __decorateElement(_init5, 0, "UsageAction", _UsageAction_decorators, UsageAction);
+__runInitializers(_init5, 1, UsageAction);
 
 // src/plugin.ts
 streamDeck.logger.setLevel(LogLevel.DEBUG);
@@ -7659,6 +7864,7 @@ streamDeck.actions.registerAction(new GhosttyWindowAction());
 streamDeck.actions.registerAction(new UsageAction());
 streamDeck.actions.registerAction(new OpenAiUsageAction());
 streamDeck.actions.registerAction(new ProjectAction());
+streamDeck.actions.registerAction(new SkydiveAction());
 streamDeck.connect();
 /*! Bundled license information:
 

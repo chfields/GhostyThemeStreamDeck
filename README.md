@@ -97,6 +97,12 @@ Shows weekly plan usage for all models and the day it resets. It refreshes every
 
 It reads the account in `~/.claude`. Select the key to choose another account, if you keep one in a `~/.claude-…` folder with `CLAUDE_CONFIG_DIR`.
 
+### Skydive
+
+Controls [Skydive](https://openai.com/index/meet-skydive/), the ChatGPT app's mode for working on your Mac by voice, if you have it. Press to open it, then to turn its microphone on and off. Hold to stop it. The key is red while Skydive is listening.
+
+It works by reading and pressing Skydive's own buttons, so allow **Stream Deck** in System Settings > Privacy & Security > Accessibility, and let it control System Events when asked. Until then it only opens Skydive. A Skydive update, or Skydive in a language other than English, could stop it working.
+
 ### OpenAI Usage
 
 Shows the weekly Codex limit of your ChatGPT plan and the day it resets. It refreshes the same way, by asking the Codex program inside the ChatGPT app. Pressing it also opens your Codex usage page in the browser, because the ChatGPT app has no link to its own. It doesn't cover message limits for ordinary ChatGPT chats.
