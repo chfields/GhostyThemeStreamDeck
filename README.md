@@ -1,6 +1,6 @@
 # Session Access
 
-A Stream Deck plugin that shows what your Claude, ChatGPT and Codex sessions and projects are doing, and how much of your plan you've used.
+A Stream Deck plugin for Mac that shows what your Claude, ChatGPT and Codex sessions and projects are doing, and how much of your plan you've used.
 
 - **Sessions:** each one gets a button. The color tells you whether it needs you, has finished or is still working, and pressing it takes you there.
 - **Projects:** a Claude or ChatGPT project gets one button for all its sessions, showing the most urgent state and how many there are.
@@ -20,7 +20,7 @@ Use any of them on its own or all together. Session information is read from fil
 
 ## Requirements
 
-- macOS 11.0 or later
+- A Mac with macOS 11.0 or later. Windows isn't supported: the plugin relies on where the apps keep their files on a Mac, and on commands built into macOS.
 - [Elgato Stream Deck](https://www.elgato.com/stream-deck) with Stream Deck software v6.0+
 - At least one of the apps above
 
