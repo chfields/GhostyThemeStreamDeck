@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Claude Project</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <div class="row"><label for="project">Project</label><select id="project"></select></div>
+  <p id="empty" hidden>No projects found. One is listed once you approve a folder for it on this Mac. You can also enter one below.</p>
+  <div class="row"><label for="name">Name</label><input id="name" maxlength="40" placeholder="Up to 11 characters fit"></div>
+  <div class="row other" hidden><label for="url">Web address</label><input id="url" placeholder="https://claude.ai/code/project/…"></div>
+  <p id="badUrl" class="problem" hidden>That isn't a project address. Open the project on claude.ai and copy its address.</p>
+  <div class="row other" hidden><label for="folder">Folder</label><input id="folder" placeholder="Full path, or blank if it only runs in the cloud"></div>
+  <script src="settings.js"></script>
+  <script>
+    const el = id => document.getElementById(id);
+    const OTHER = 'other';
+    let projects = [];
+    let enteringOther = false;
+
+    const page = startSettings((settings, detected) => {
+      projects = detected?.projects ?? [];
+      const match = projects.findIndex(p => p.url === settings.url && p.folder === settings.folder);
+      if (detected && match < 0 && (settings.url || settings.folder)) enteringOther = true;
+      const selected = enteringOther ? OTHER : match >= 0 ? String(match) : '';
+      const repeated = name => projects.filter(p => p.name === name).length > 1;
+      fillSelect(el('project'), [
+        ...(selected === '' ? [['', detected ? 'Choose a project…' : 'Looking for projects…']] : []),
+        ...projects.map((p, i) => [String(i), repeated(p.name) ? `${p.name} (${p.folder})` : p.name]),
+        [OTHER, 'Another project…'],
+      ], selected);
+      el('empty').hidden = !detected || projects.length > 0;
+      fillInput(el('name'), settings.name);
+      fillInput(el('url'), settings.url);
+      fillInput(el('folder'), settings.folder);
+      showOther();
+    });
+
+    function showOther() {
+      for (const row of document.querySelectorAll('.other')) row.hidden = !enteringOther;
+      const url = el('url').value.trim();
+      el('badUrl').hidden = !enteringOther || url === '' || /^https:\/\/claude\.ai\/code\/project\/chan_\w{6,120}([/?#]|$)/.test(url);
+    }
+
+    el('project').onchange = ({ target }) => {
+      enteringOther = target.value === OTHER;
+      // For another project, start blank rather than keep the last one's name and folder
+      const { name, url, folder } = projects[target.value] ?? { name: '', url: '', folder: '' };
+      page.save({ name, url, folder });
+      for (const [key, value] of Object.entries({ name, url, folder })) el(key).value = value;
+      showOther();
+    };
+    for (const key of ['name', 'url', 'folder']) {
+      el(key).oninput = ({ target }) => {
+        page.save({ [key]: target.value.trim() });
+        showOther();
+      };
+    }
+  </script>
+</body>
+</html>

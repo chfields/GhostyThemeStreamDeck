@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openProject, projectImage, summarizeProject } from '../src/services/project';
+import { isNewButton, openProject, projectImage, summarizeProject } from '../src/services/project';
 import { buildDesktopItems, ClaudeState, DeckItem, DesktopRecord, LiveSession } from '../src/services/desktopSessions';
 
 const item = (id: string, claudeState: ClaudeState, projectFolder?: string): DeckItem =>
@@ -67,4 +67,15 @@ test('with no sessions the image says so instead of showing a state', () => {
 test('a long name is shortened and special characters are safe', () => {
   assert.match(svg('A very long project name', { state: null, count: 0, askingId: null }), />A very lon…</);
   assert.match(svg('R&D <x>', { state: null, count: 0, askingId: null }), />R&amp;D &lt;x&gt;</);
+});
+
+test('an emoji where a long name is cut stays whole or is left out', () => {
+  assert.match(svg('My proj a🚀!!', { state: null, count: 0, askingId: null }), />My proj a🚀…</);
+  assert.match(svg('🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀', { state: null, count: 0, askingId: null }), />🚀{11}</u);
+});
+
+test('only a button that was never set up counts as new', () => {
+  assert.equal(isNewButton({}), true);
+  assert.equal(isNewButton({ name: '', folder: '', url: '' }), false, 'cleared by hand');
+  assert.equal(isNewButton({ name: 'App' }), false);
 });

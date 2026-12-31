@@ -48,7 +48,7 @@ Each button shows:
 
 Add a "Claude Usage" button to see weekly plan usage for all models and the day it resets. It refreshes every 10 minutes, or when pressed, by running `claude -p /usage`, which uses no tokens. If it says "not updated" or "no reading", check that Claude Code is signed in: run `claude`, then `/login`.
 
-It reads the account in `~/.claude`. There is no settings screen for this yet: to use an account in another folder, quit Stream Deck and set `configDir` in the button's `Settings` in its profile file.
+It reads the account in `~/.claude`. Select the key to choose another account, if you keep one in a `~/.claude-…` folder with `CLAUDE_CONFIG_DIR`.
 
 ### Project button
 
@@ -57,11 +57,9 @@ A "Claude Project" button shows a Claude Project (beta) by the sessions it has s
 - Threads that run only in the cloud are not counted. Claude has no documented way for a local program to read them.
 - Sessions are matched by folder, so two projects using the same folder are counted together.
 
-There is no settings screen for this yet. Quit Stream Deck and set these in the button's `Settings` in its profile file:
+To add one, drag "Claude Project" onto a key. It picks a project that isn't on another button on the current page. Select the key to change the project or its name.
 
-- `name`: the label
-- `folder`: the full path of the folder the project works in
-- `url`: the project's address on claude.ai
+A project is listed once you have approved a folder for it on this Mac, under the folder's name. For any other project, choose "Another project…" and paste its claude.ai address. The list comes from `~/Library/Application Support/Claude/remote-control-state.json`, which is internal to Claude, so an update could change it. Buttons already set up keep working.
 
 ## Installation
 
