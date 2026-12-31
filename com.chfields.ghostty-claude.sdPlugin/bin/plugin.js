@@ -6897,8 +6897,8 @@ function readOpenAiUsage(program = CODEX, timeoutMs = 2e4) {
 // src/services/openUsagePage.ts
 var PAGES = {
   claude: "claude://claude.ai/settings/usage",
-  // ChatGPT has no link to its usage page; Usage & billing is in the list beside this one
-  openai: "codex://settings/account"
+  // The ChatGPT app has no link to its own usage page, so this one opens in the browser
+  openai: "https://chatgpt.com/codex/cloud/settings/usage"
 };
 async function openUsagePage(app, open2 = openUrl) {
   await open2(PAGES[app]);

@@ -89,7 +89,7 @@ It reads the account in `~/.claude`. Select the key to choose another account, i
 
 ### OpenAI Usage
 
-Shows the weekly Codex limit of your ChatGPT plan and the day it resets. It refreshes the same way, by asking the Codex program inside the ChatGPT app. Pressing it also opens the app's Account settings, where Usage & billing is in the list on the left. It doesn't cover message limits for ordinary ChatGPT chats.
+Shows the weekly Codex limit of your ChatGPT plan and the day it resets. It refreshes the same way, by asking the Codex program inside the ChatGPT app. Pressing it also opens your Codex usage page in the browser, because the ChatGPT app has no link to its own. It doesn't cover message limits for ordinary ChatGPT chats.
 
 On plans that also have a 5-hour limit, both usage buttons show it above the weekly one, with the reset time of whichever is fuller:
 

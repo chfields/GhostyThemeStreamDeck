@@ -6,7 +6,7 @@ import { PlanUsage, usageImage } from '../services/planUsage';
 
 const REFRESH_MS = 10 * 60 * 1000;
 
-/** Shows the weekly Codex limit of a ChatGPT plan. Refreshes every 10 minutes. Pressing it refreshes and opens the ChatGPT app's settings. */
+/** Shows the weekly Codex limit of a ChatGPT plan. Refreshes every 10 minutes. Pressing it refreshes and opens the usage web page. */
 @action({ UUID: 'com.chfields.ghostty-claude.openai-usage' })
 export class OpenAiUsageAction extends SingletonAction {
   private buttons = new Map<string, Action>();
