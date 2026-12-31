@@ -88,3 +88,9 @@ test('opens a chat by its web address and a thread by its app link', async () =>
   await assert.rejects(openOpenAiSession('../x', 'chatgpt', open));
   assert.equal(calls.length, 2);
 });
+
+test('a request left open by an interrupted turn doesn\'t carry into the next', () => {
+  const nextTurn = line({ type: 'task_started' }, 'event_msg');
+  assert.equal(isAskingUser([call(PERMISSION), nextTurn].join('\n')), false);
+  assert.equal(isAskingUser([call(PERMISSION), nextTurn, call(PERMISSION, 'c2')].join('\n')), true);
+});

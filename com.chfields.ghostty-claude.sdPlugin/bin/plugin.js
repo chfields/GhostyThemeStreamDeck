@@ -5958,6 +5958,8 @@ function isAskingUser(log) {
     if (!payload) continue;
     if (entry.type === "turn_context") {
       autoReview = payload.approvals_reviewer === "auto_review";
+    } else if (entry.type === "event_msg" && payload.type === "task_started") {
+      open2.clear();
     } else if (entry.type === "response_item" && /_call$/.test(String(payload.type))) {
       const name = String(payload.name);
       const input = String(payload.input ?? "");
@@ -5984,12 +5986,18 @@ async function openOpenAiSession(id, kind, open2 = (args) => (0, import_node_uti
 // src/services/OpenAiSessionClient.ts
 var EMPTY = { records: [], activeThreads: [], startedChats: [] };
 var LOG_TAIL_BYTES = 512 * 1024;
+var RETRY_MS = 5e3;
+var MAX_FAILURES = 3;
 var STARTED_SQL = `select json_group_array(json_object('id', json_extract(entry.key, '$[1]'), 'expiresMs', json_extract(entry.value, '$.expiresAtMs')))
   from settings, json_each(settings.value) entry where settings.key = 'chatgpt-conversation-resume-tokens-v1'`;
 var OpenAiSessionClient = class {
   constructor(homeDir = os3.homedir(), appIsRunning = chatGptIsRunning) {
     this.appIsRunning = appIsRunning;
-    this.cached = null;
+    this.data = EMPTY;
+    /** Which state of the files `data` came from */
+    this.version = "";
+    this.failures = 0;
+    this.retryAtMs = 0;
     this.logs = /* @__PURE__ */ new Map();
     this.dir = path5.join(homeDir, ".codex");
     this.catalogDb = path5.join(this.dir, "sqlite", "codex.db");
@@ -6005,23 +6013,35 @@ var OpenAiSessionClient = class {
   /** Queries only when a file has changed, since this runs every second */
   async readData(nowMs) {
     const version = (await Promise.all([this.catalogDb, this.settingsDb].flatMap((db) => [db, `${db}-wal`]).map(stamp))).join();
-    if (this.cached?.version === version) return this.cached.data;
-    let data = EMPTY;
+    if (this.version === version || nowMs < this.retryAtMs) return this.data;
     try {
-      const startedChats = (await query(this.settingsDb, STARTED_SQL).catch(() => [])).filter((chat) => OPENAI_ID.test(chat.id) && typeof chat.expiresMs === "number");
-      const ids = startedChats.map((chat) => `'${chat.id}'`).join();
-      const [records, activeThreads] = await Promise.all([
-        query(this.catalogDb, `select json_group_array(json_object('id', thread_id, 'title', display_title,
-          'kind', iif(source_kind = 'chatgpt', 'chatgpt', 'codex'), 'updatedMs', source_updated_at * 1000))
-          from local_thread_catalog where missing_candidate = 0 and (source_updated_at > ${Math.floor(nowMs / 1e3) - 3600}
-          or thread_id in (${ids}) or thread_id in (select thread_id from active_chat_turns))`),
-        query(this.catalogDb, `select json_group_array(json_object('id', thread_id, 'sinceMs', observed_at_ms)) from active_chat_turns`)
-      ]);
-      data = { startedChats, records, activeThreads };
+      this.data = await this.queryData(nowMs);
+      this.version = version;
+      this.failures = 0;
+      this.retryAtMs = 0;
     } catch {
+      if (++this.failures > MAX_FAILURES) this.data = EMPTY;
+      this.retryAtMs = nowMs + RETRY_MS;
     }
-    this.cached = { version, data };
-    return data;
+    return this.data;
+  }
+  async queryData(nowMs) {
+    const startedChats = (await query(this.settingsDb, STARTED_SQL)).filter((chat) => OPENAI_ID.test(chat.id) && typeof chat.expiresMs === "number");
+    const ids = startedChats.map((chat) => `'${chat.id}'`).join();
+    const [records, activeThreads] = await Promise.all([
+      query(this.catalogDb, `select json_group_array(json_object('id', thread_id, 'title', display_title, 'deleted', missing_candidate,
+        'kind', iif(source_kind = 'chatgpt', 'chatgpt', 'codex'), 'updatedMs', source_updated_at * 1000))
+        from local_thread_catalog where source_updated_at > ${Math.floor(nowMs / 1e3) - 3600}
+        or thread_id in (${ids}) or thread_id in (select thread_id from active_chat_turns)`),
+      query(this.catalogDb, `select json_group_array(json_object('id', thread_id, 'sinceMs', observed_at_ms)) from active_chat_turns`)
+    ]);
+    const deleted = new Set(records.filter((record) => record.deleted).map((record) => record.id));
+    return {
+      records: records.filter((record) => !record.deleted),
+      activeThreads,
+      // A deleted chat can leave its entry behind
+      startedChats: startedChats.filter((chat) => !deleted.has(chat.id))
+    };
   }
   async readAsking(ids) {
     const next = /* @__PURE__ */ new Map();
@@ -6042,10 +6062,11 @@ var OpenAiSessionClient = class {
   }
 };
 async function query(db, sql) {
+  const mode = await stamp(`${db}-wal`) === "-" ? "immutable=1" : "mode=ro";
   const { stdout } = await (0, import_node_util3.promisify)(import_node_child_process3.execFile)(
     "/usr/bin/sqlite3",
-    ["-readonly", "-cmd", ".timeout 500", `file:${encodeURI(db).replace(/[?#]/g, encodeURIComponent)}?mode=ro`, sql],
-    { timeout: 3e3, maxBuffer: 16 * 1024 * 1024 }
+    ["-readonly", "-cmd", ".timeout 500", `file:${encodeURI(db).replace(/[?#]/g, encodeURIComponent)}?${mode}`, sql],
+    { timeout: 1500, maxBuffer: 16 * 1024 * 1024 }
   );
   return JSON.parse(stdout);
 }
@@ -6735,6 +6756,7 @@ function readOpenAiUsage(program = CODEX, timeoutMs = 2e4) {
     const finish = (usage) => {
       clearTimeout(timer);
       child.kill();
+      setTimeout(() => child.kill("SIGKILL"), 2e3).unref();
       resolve2(usage);
     };
     const timer = setTimeout(() => finish(null), timeoutMs);

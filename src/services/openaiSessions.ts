@@ -74,6 +74,8 @@ export function isAskingUser(log: string): boolean {
     if (!payload) continue;
     if (entry.type === 'turn_context') {
       autoReview = payload.approvals_reviewer === 'auto_review';
+    } else if (entry.type === 'event_msg' && payload.type === 'task_started') {
+      open.clear(); // an interrupted turn can leave a request without an output
     } else if (entry.type === 'response_item' && /_call$/.test(String(payload.type))) {
       const name = String(payload.name);
       const input = String(payload.input ?? '');

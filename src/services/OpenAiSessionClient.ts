@@ -4,12 +4,15 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 import { DeckItem } from './desktopSessions';
-import { buildOpenAiItems, isAskingUser, OpenAiData } from './openaiSessions';
+import { buildOpenAiItems, isAskingUser, OpenAiData, OpenAiRecord } from './openaiSessions';
 import { OPENAI_ID } from './openOpenAiSession';
 
 const EMPTY: OpenAiData = { records: [], activeThreads: [], startedChats: [] };
 /** How much of the end of a thread's log to search for an open request */
 const LOG_TAIL_BYTES = 512 * 1024;
+const RETRY_MS = 5000;
+/** Failed reads in a row before what was last read is no longer shown */
+const MAX_FAILURES = 3;
 
 // These entries also hold tokens, so only the chat's id and the expiry time are taken
 const STARTED_SQL = `select json_group_array(json_object('id', json_extract(entry.key, '$[1]'), 'expiresMs', json_extract(entry.value, '$.expiresAtMs')))
@@ -23,7 +26,11 @@ export class OpenAiSessionClient {
   private readonly dir: string;
   private readonly catalogDb: string;
   private readonly settingsDb: string;
-  private cached: { version: string; data: OpenAiData } | null = null;
+  private data = EMPTY;
+  /** Which state of the files `data` came from */
+  private version = '';
+  private failures = 0;
+  private retryAtMs = 0;
   private logs = new Map<string, { file: string; size: number; asking: boolean }>();
 
   constructor(homeDir: string = os.homedir(), private readonly appIsRunning: () => Promise<boolean> = chatGptIsRunning) {
@@ -43,25 +50,39 @@ export class OpenAiSessionClient {
   /** Queries only when a file has changed, since this runs every second */
   private async readData(nowMs: number): Promise<OpenAiData> {
     const version = (await Promise.all([this.catalogDb, this.settingsDb].flatMap(db => [db, `${db}-wal`]).map(stamp))).join();
-    if (this.cached?.version === version) return this.cached.data;
-    let data = EMPTY;
+    if (this.version === version || nowMs < this.retryAtMs) return this.data;
     try {
-      const startedChats = (await query(this.settingsDb, STARTED_SQL).catch(() => []) as OpenAiData['startedChats'])
-        .filter(chat => OPENAI_ID.test(chat.id) && typeof chat.expiresMs === 'number');
-      const ids = startedChats.map(chat => `'${chat.id}'`).join();
-      const [records, activeThreads] = await Promise.all([
-        query(this.catalogDb, `select json_group_array(json_object('id', thread_id, 'title', display_title,
-          'kind', iif(source_kind = 'chatgpt', 'chatgpt', 'codex'), 'updatedMs', source_updated_at * 1000))
-          from local_thread_catalog where missing_candidate = 0 and (source_updated_at > ${Math.floor(nowMs / 1000) - 3600}
-          or thread_id in (${ids}) or thread_id in (select thread_id from active_chat_turns))`),
-        query(this.catalogDb, `select json_group_array(json_object('id', thread_id, 'sinceMs', observed_at_ms)) from active_chat_turns`),
-      ]);
-      data = { startedChats, records, activeThreads } as OpenAiData;
+      this.data = await this.queryData(nowMs);
+      this.version = version;
+      this.failures = 0;
+      this.retryAtMs = 0;
     } catch {
-      // The app isn't installed, or an update changed its files
+      // Usually the app was busy writing, so keep what is shown and try again shortly. If it keeps
+      // failing, the app isn't installed or an update changed its files.
+      if (++this.failures > MAX_FAILURES) this.data = EMPTY;
+      this.retryAtMs = nowMs + RETRY_MS;
     }
-    this.cached = { version, data };
-    return data;
+    return this.data;
+  }
+
+  private async queryData(nowMs: number): Promise<OpenAiData> {
+    const startedChats = (await query(this.settingsDb, STARTED_SQL) as OpenAiData['startedChats'])
+      .filter(chat => OPENAI_ID.test(chat.id) && typeof chat.expiresMs === 'number');
+    const ids = startedChats.map(chat => `'${chat.id}'`).join();
+    const [records, activeThreads] = await Promise.all([
+      query(this.catalogDb, `select json_group_array(json_object('id', thread_id, 'title', display_title, 'deleted', missing_candidate,
+        'kind', iif(source_kind = 'chatgpt', 'chatgpt', 'codex'), 'updatedMs', source_updated_at * 1000))
+        from local_thread_catalog where source_updated_at > ${Math.floor(nowMs / 1000) - 3600}
+        or thread_id in (${ids}) or thread_id in (select thread_id from active_chat_turns)`),
+      query(this.catalogDb, `select json_group_array(json_object('id', thread_id, 'sinceMs', observed_at_ms)) from active_chat_turns`),
+    ]) as [(OpenAiRecord & { deleted: number })[], OpenAiData['activeThreads']];
+    const deleted = new Set(records.filter(record => record.deleted).map(record => record.id));
+    return {
+      records: records.filter(record => !record.deleted),
+      activeThreads,
+      // A deleted chat can leave its entry behind
+      startedChats: startedChats.filter(chat => !deleted.has(chat.id)),
+    };
   }
 
   private async readAsking(ids: string[]): Promise<Set<string>> {
@@ -84,10 +105,13 @@ export class OpenAiSessionClient {
 
 /** Runs a query whose one result is a JSON list */
 async function query(db: string, sql: string): Promise<unknown[]> {
+  // The app's databases can't be opened read-only without their -wal file, which goes when the app
+  // quits. Nothing is writing then, so the file can be read as unchanging.
+  const mode = await stamp(`${db}-wal`) === '-' ? 'immutable=1' : 'mode=ro';
   // Stream Deck's Node has no SQLite, but macOS includes the command
   const { stdout } = await promisify(execFile)('/usr/bin/sqlite3',
-    ['-readonly', '-cmd', '.timeout 500', `file:${encodeURI(db).replace(/[?#]/g, encodeURIComponent)}?mode=ro`, sql],
-    { timeout: 3000, maxBuffer: 16 * 1024 * 1024 });
+    ['-readonly', '-cmd', '.timeout 500', `file:${encodeURI(db).replace(/[?#]/g, encodeURIComponent)}?${mode}`, sql],
+    { timeout: 1500, maxBuffer: 16 * 1024 * 1024 });
   return JSON.parse(stdout) as unknown[];
 }
 

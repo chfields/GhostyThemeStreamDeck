@@ -33,6 +33,7 @@ export function readOpenAiUsage(program = CODEX, timeoutMs = 20_000): Promise<Pl
     const finish = (usage: PlanUsage | null) => {
       clearTimeout(timer);
       child.kill();
+      setTimeout(() => child.kill('SIGKILL'), 2000).unref(); // in case it doesn't stop when asked
       resolve(usage);
     };
     const timer = setTimeout(() => finish(null), timeoutMs);

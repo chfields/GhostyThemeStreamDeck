@@ -17,12 +17,13 @@ function setup(t: TestContext) {
   fs.mkdirSync(path.join(codex, 'sqlite'), { recursive: true });
   const sql = (db: string, text: string) => execFileSync('/usr/bin/sqlite3', [path.join(codex, db)], { input: text });
   sql('sqlite/codex.db', `create table local_thread_catalog(host_id, thread_id, display_title, source_kind, source_updated_at real, missing_candidate default 0);
+    pragma journal_mode = wal;
     create table active_chat_turns(thread_id, observed_at_ms);`);
   sql('.codex-global-state.sqlite', 'create table settings(scope, key, value);');
   sql('state_5.sqlite', 'create table threads(id, rollout_path);');
   const s = { running: true };
   const client = new OpenAiSessionClient(home, async () => s.running);
-  const read = async () => (await client.getSessions(NOW)).map(i => [i.id, i.claudeState, i.displayName]).sort();
+  const read = async (now = NOW) => (await client.getSessions(now)).map(i => [i.id, i.claudeState, i.displayName]).sort();
   return { home, codex, sql, s, read };
 }
 const record = (id: string, title: string, kind: string, updatedMs: number, missing = 0) =>
@@ -64,5 +65,40 @@ test('without the app, or with files it can\'t understand, there is nothing to s
   assert.deepEqual(await new OpenAiSessionClient('/nowhere', async () => true).getSessions(NOW), []);
   const h = setup(t);
   h.sql('sqlite/codex.db', 'drop table active_chat_turns;');
+  assert.deepEqual(await h.read(), []);
+});
+
+test('finished chats stay after the app quits and tidies its files away', async t => {
+  const h = setup(t);
+  h.sql('sqlite/codex.db', record(CHAT, 'Trip ideas', 'chatgpt', NOW - 1000));
+  h.sql('sqlite/codex.db', 'pragma wal_checkpoint(truncate);');
+  for (const side of ['-wal', '-shm']) fs.rmSync(path.join(h.codex, `sqlite/codex.db${side}`), { force: true });
+  assert.deepEqual(await h.read(), [[CHAT, 'waiting', 'Trip ideas']]);
+});
+
+test('a failed read keeps what was shown and is tried again', async t => {
+  const h = setup(t);
+  h.sql('sqlite/codex.db', record(CHAT, 'Trip ideas', 'chatgpt', NOW - 1000));
+  const shown = [[CHAT, 'waiting', 'Trip ideas']];
+  assert.deepEqual(await h.read(), shown);
+  h.sql('sqlite/codex.db', 'alter table active_chat_turns rename to moved;');
+  assert.deepEqual(await h.read(), shown);
+  h.sql('sqlite/codex.db', 'alter table moved rename to active_chat_turns;' + record(THREAD, 'Fix tests', 'vscode', NOW));
+  assert.deepEqual(await h.read(NOW + 6000), [...shown, [THREAD, 'waiting', 'Fix tests']]);
+});
+
+test('files that stay unreadable stop showing old buttons', async t => {
+  const h = setup(t);
+  h.sql('sqlite/codex.db', record(CHAT, 'Trip ideas', 'chatgpt', NOW - 1000));
+  await h.read();
+  h.sql('sqlite/codex.db', 'drop table active_chat_turns;');
+  for (const seconds of [0, 6, 12, 18]) await h.read(NOW + seconds * 1000);
+  assert.deepEqual(await h.read(NOW + 24_000), []);
+});
+
+test('a deleted chat does not come back as a new one', async t => {
+  const h = setup(t);
+  h.sql('sqlite/codex.db', record(CHAT, 'Deleted', 'chatgpt', NOW - 9e6, 1));
+  h.sql('.codex-global-state.sqlite', `insert into settings values('s','chatgpt-conversation-resume-tokens-v1','${JSON.stringify({ [JSON.stringify(['a', CHAT])]: { expiresAtMs: NOW + 4 * 3600e3 - 1000 } })}');`);
   assert.deepEqual(await h.read(), []);
 });
