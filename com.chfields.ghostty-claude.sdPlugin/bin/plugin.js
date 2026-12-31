@@ -44,7 +44,7 @@ var __runInitializers = (array, flags, self, value) => {
   return value;
 };
 var __decorateElement = (array, flags, name, decorators, target, extra) => {
-  var fn, it, done, ctx, access, k = flags & 7, s = !!(flags & 8), p = !!(flags & 16);
+  var fn, it, done, ctx, access2, k = flags & 7, s = !!(flags & 8), p = !!(flags & 16);
   var j = k > 3 ? array.length + 1 : k ? s ? 1 : 2 : 0, key = __decoratorStrings[k + 5];
   var initializers = k > 3 && (array[j - 1] = []), extraInitializers = array[j] || (array[j] = []);
   var desc = k && (!p && !s && (target = target.prototype), k < 5 && (k > 3 || !p) && __getOwnPropDesc(k < 4 ? target : { get [name]() {
@@ -56,9 +56,9 @@ var __decorateElement = (array, flags, name, decorators, target, extra) => {
   for (var i = decorators.length - 1; i >= 0; i--) {
     ctx = __decoratorContext(k, name, done = {}, array[3], extraInitializers);
     if (k) {
-      ctx.static = s, ctx.private = p, access = ctx.access = { has: p ? (x) => __privateIn(target, x) : (x) => name in x };
-      if (k ^ 3) access.get = p ? (x) => (k ^ 1 ? __privateGet : __privateMethod)(x, target, k ^ 4 ? extra : desc.get) : (x) => x[name];
-      if (k > 2) access.set = p ? (x, y) => __privateSet(x, target, y, k ^ 4 ? extra : desc.set) : (x, y) => x[name] = y;
+      ctx.static = s, ctx.private = p, access2 = ctx.access = { has: p ? (x) => __privateIn(target, x) : (x) => name in x };
+      if (k ^ 3) access2.get = p ? (x) => (k ^ 1 ? __privateGet : __privateMethod)(x, target, k ^ 4 ? extra : desc.get) : (x) => x[name];
+      if (k > 2) access2.set = p ? (x, y) => __privateSet(x, target, y, k ^ 4 ? extra : desc.set) : (x, y) => x[name] = y;
     }
     it = (0, decorators[i])(k ? k < 4 ? p ? extra : desc[key] : k > 4 ? void 0 : { get: desc.get, set: desc.set } : target, ctx), done._ = 1;
     if (k ^ 4 || it === void 0) __expectFn(it) && (k > 4 ? initializers.unshift(it) : k ? p ? extra = it : desc[key] = it : target = it);
@@ -2255,9 +2255,9 @@ var require_extension = __commonJS({
         return configurations.map((params) => {
           return [extension].concat(
             Object.keys(params).map((k) => {
-              let values = params[k];
-              if (!Array.isArray(values)) values = [values];
-              return values.map((v) => v === true ? k : `${k}=${v}`).join("; ");
+              let values2 = params[k];
+              if (!Array.isArray(values2)) values2 = [values2];
+              return values2.map((v) => v === true ? k : `${k}=${v}`).join("; ");
             })
           ).join("; ");
         }).join(", ");
@@ -3867,10 +3867,10 @@ var DidReceiveGlobalSettingsEvent = class extends Event {
   }
 };
 function getSettings(connection, context) {
-  return new Promise((resolve) => {
+  return new Promise((resolve2) => {
     const callback = (ev) => {
       if (ev.context == context) {
-        resolve(ev.payload.settings);
+        resolve2(ev.payload.settings);
         connection.removeListener("didReceiveSettings", callback);
       }
     };
@@ -4467,8 +4467,8 @@ var PromiseCompletionSource = class {
    * Wraps an underlying Promise{T}, exposing the resolve and reject delegates as methods, allowing for it to be awaited, resolved, or rejected externally.
    */
   constructor() {
-    this._promise = new Promise((resolve, reject) => {
-      this._resolve = resolve;
+    this._promise = new Promise((resolve2, reject) => {
+      this._resolve = resolve2;
       this._reject = reject;
     });
   }
@@ -4825,8 +4825,8 @@ var DeviceClient = class {
   }
 };
 var __isDebugMode = void 0;
-function get(path6, source) {
-  const props = path6.split(".");
+function get(path7, source) {
+  const props = path7.split(".");
   return props.reduce((obj, prop) => obj && obj[prop], source);
 }
 function isDebugMode() {
@@ -5186,11 +5186,11 @@ function getManifest() {
   return manifest ??= readManifest();
 }
 function readManifest() {
-  const path6 = (0, import_node_path.join)(process.cwd(), "manifest.json");
-  if (!(0, import_node_fs.existsSync)(path6)) {
+  const path7 = (0, import_node_path.join)(process.cwd(), "manifest.json");
+  if (!(0, import_node_fs.existsSync)(path7)) {
     throw new Error("Failed to read manifest.json as the file does not exist.");
   }
-  return JSON.parse((0, import_node_fs.readFileSync)(path6, {
+  return JSON.parse((0, import_node_fs.readFileSync)(path7, {
     encoding: "utf-8",
     flag: "r"
   }).toString());
@@ -5258,8 +5258,8 @@ var SettingsClient = class {
    * @returns Promise containing the plugin's global settings.
    */
   getGlobalSettings() {
-    return new Promise((resolve) => {
-      this.connection.once("didReceiveGlobalSettings", (ev) => resolve(ev.payload.settings));
+    return new Promise((resolve2) => {
+      this.connection.once("didReceiveGlobalSettings", (ev) => resolve2(ev.payload.settings));
       this.connection.send({
         event: "getGlobalSettings",
         context: this.connection.registrationParameters.pluginUUID
@@ -5602,8 +5602,8 @@ var ThemePickerClient = class {
   /**
    * Make an HTTP request to the API
    */
-  request(method, path6) {
-    return new Promise(async (resolve, reject) => {
+  request(method, path7) {
+    return new Promise(async (resolve2, reject) => {
       const port = await this.getPort();
       if (!port) {
         reject(new Error("GhosttyThemePicker not running (no port file)"));
@@ -5612,7 +5612,7 @@ var ThemePickerClient = class {
       const options = {
         hostname: "localhost",
         port,
-        path: path6,
+        path: path7,
         method,
         headers: {
           "Content-Type": "application/json"
@@ -5627,7 +5627,7 @@ var ThemePickerClient = class {
         res.on("end", () => {
           if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
             try {
-              resolve(JSON.parse(data));
+              resolve2(JSON.parse(data));
             } catch {
               reject(new Error("Invalid JSON response"));
             }
@@ -6458,6 +6458,11 @@ _init = __decoratorStart(_a);
 GhosttyWindowAction = __decorateElement(_init, 0, "GhosttyWindowAction", _GhosttyWindowAction_decorators, GhosttyWindowAction);
 __runInitializers(_init, 1, GhosttyWindowAction);
 
+// src/services/detect.ts
+var fs4 = __toESM(require("node:fs/promises"));
+var os3 = __toESM(require("node:os"));
+var path5 = __toESM(require("node:path"));
+
 // src/services/project.ts
 function summarizeProject(items, folder) {
   const wanted = trimSlash(folder);
@@ -6469,8 +6474,11 @@ function summarizeProject(items, folder) {
     askingId: top?.claudeState === "asking" ? top.id : null
   };
 }
+function projectId(address) {
+  return address?.trim().match(/^https:\/\/claude\.ai\/code\/project\/(chan_\w{6,120})(?:[/?#]|$)/)?.[1];
+}
 async function openProject(address, open = openUrl) {
-  const id = address?.match(/^https:\/\/claude\.ai\/code\/project\/(chan_\w{6,120})(?:[/?#]|$)/)?.[1];
+  const id = projectId(address);
   if (!id) {
     throw new Error("Not a Claude project address");
   }
@@ -6504,6 +6512,46 @@ function escapeXml(value) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+// src/services/detect.ts
+async function detectProjects(homeDir = os3.homedir()) {
+  const file = path5.join(homeDir, "Library", "Application Support", "Claude", "remote-control-state.json");
+  let identities;
+  try {
+    identities = JSON.parse(await fs4.readFile(file, "utf-8"))?.identities;
+  } catch {
+    return [];
+  }
+  const found = /* @__PURE__ */ new Map();
+  for (const identity of values(identities)) {
+    for (const entry of values(identity?.approvedFolders)) {
+      const { channel_id: id, path: approved } = entry ?? {};
+      const url = `https://claude.ai/code/project/${id}`;
+      if (typeof approved !== "string" || !path5.isAbsolute(approved) || !projectId(url)) continue;
+      const folder = path5.resolve(approved);
+      found.set(`${id} ${folder}`, { url, folder, name: path5.basename(folder) });
+    }
+  }
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name) || a.url.localeCompare(b.url));
+}
+function pickUnused(projects, buttons) {
+  const used = new Set(buttons.map((button) => projectId(button.url)));
+  return projects.find((project) => !used.has(projectId(project.url)));
+}
+async function detectAccounts(homeDir = os3.homedir()) {
+  const accounts = [{ configDir: "", name: "Default (~/.claude)" }];
+  const names = await fs4.readdir(homeDir).catch(() => []);
+  for (const name of names.filter((n) => n.startsWith(".claude-")).sort()) {
+    const configDir = path5.join(homeDir, name);
+    if (await fs4.access(path5.join(configDir, ".claude.json")).then(() => true, () => false)) {
+      accounts.push({ configDir, name: `~/${name}` });
+    }
+  }
+  return accounts;
+}
+function values(value) {
+  return typeof value === "object" && value !== null ? Object.values(value) : [];
+}
+
 // src/actions/ProjectAction.ts
 var POLL_MS = 1e3;
 var _ProjectAction_decorators, _init2, _a2;
@@ -6519,7 +6567,18 @@ var ProjectAction = class extends (_a2 = SingletonAction) {
   async onWillAppear(ev) {
     this.buttons.set(ev.action.id, { button: ev.action, settings: ev.payload.settings, shown: "" });
     this.timer ??= setInterval(() => void this.poll(), POLL_MS);
+    await this.pickProject(ev.action);
     await this.poll();
+  }
+  /** Changed in the settings screen */
+  async onDidReceiveSettings(ev) {
+    const entry = this.buttons.get(ev.action.id);
+    if (entry) entry.settings = ev.payload.settings;
+    await this.poll();
+  }
+  /** The settings screen has opened and wants the list of projects */
+  async onSendToPlugin(ev) {
+    await ev.action.sendToPropertyInspector({ projects: await detectProjects() });
   }
   onWillDisappear(ev) {
     this.buttons.delete(ev.action.id);
@@ -6537,6 +6596,17 @@ var ProjectAction = class extends (_a2 = SingletonAction) {
       streamDeck.logger.warn(`Could not open the project: ${err}`);
       await ev.action.showAlert();
     }
+  }
+  /** Set a newly added button to a project that isn't on another button yet */
+  async pickProject(button) {
+    const isNew = ({ name, folder, url }) => !name && !folder && !url;
+    const entry = this.buttons.get(button.id);
+    if (!entry || !isNew(entry.settings)) return;
+    const projects = await detectProjects();
+    const project = pickUnused(projects, [...this.buttons.values()].map((other) => other.settings));
+    if (!project || !isNew(entry.settings)) return;
+    entry.settings = { ...project };
+    await button.setSettings(entry.settings);
   }
   async poll() {
     if (this.polling) return;
@@ -6564,9 +6634,9 @@ __runInitializers(_init2, 1, ProjectAction);
 
 // src/services/planUsage.ts
 var import_node_child_process2 = require("node:child_process");
-var fs4 = __toESM(require("node:fs"));
-var os3 = __toESM(require("node:os"));
-var path5 = __toESM(require("node:path"));
+var fs5 = __toESM(require("node:fs"));
+var os4 = __toESM(require("node:os"));
+var path6 = __toESM(require("node:path"));
 var import_node_util2 = require("node:util");
 function parseUsage(text2) {
   const line = text2.match(/^Current week \(all models\): (\d+)% used.*$/m);
@@ -6577,7 +6647,7 @@ async function readUsage(configDir, run = runClaude, baseEnv = process.env) {
   const env = Object.fromEntries(
     Object.entries(baseEnv).filter(([name]) => !/^(CLAUDE|ANTHROPIC_|AWS_)/.test(name))
   );
-  env.USER ??= os3.userInfo().username;
+  env.USER ??= os4.userInfo().username;
   if (configDir) env.CLAUDE_CONFIG_DIR = configDir;
   try {
     return parseUsage(await run(["-p", "/usage", "--no-session-persistence", "--safe-mode"], env));
@@ -6586,8 +6656,8 @@ async function readUsage(configDir, run = runClaude, baseEnv = process.env) {
   }
 }
 async function runClaude(args, env) {
-  const command = [path5.join(os3.homedir(), ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"].find((file) => fs4.existsSync(file)) ?? "claude";
-  const running = (0, import_node_util2.promisify)(import_node_child_process2.execFile)(command, args, { env, cwd: os3.tmpdir(), timeout: 6e4 });
+  const command = [path6.join(os4.homedir(), ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"].find((file) => fs5.existsSync(file)) ?? "claude";
+  const running = (0, import_node_util2.promisify)(import_node_child_process2.execFile)(command, args, { env, cwd: os4.tmpdir(), timeout: 6e4 });
   running.child.stdin?.end();
   return (await running).stdout;
 }
@@ -6619,24 +6689,46 @@ var UsageAction = class extends (_a3 = SingletonAction) {
   }
   async onWillAppear(ev) {
     const { action: button, payload } = ev;
-    clearInterval(this.buttons.get(button.id)?.timer);
-    const timer = setInterval(() => void this.refresh(button, payload.settings.configDir), REFRESH_MS);
-    this.buttons.set(button.id, { timer, last: this.buttons.get(button.id)?.last ?? null, busy: false });
-    await this.refresh(button, payload.settings.configDir);
+    const previous = this.buttons.get(button.id);
+    clearInterval(previous?.timer);
+    this.buttons.set(button.id, {
+      timer: setInterval(() => void this.refresh(button), REFRESH_MS),
+      configDir: payload.settings.configDir,
+      last: previous?.last ?? null,
+      busy: false
+    });
+    await this.refresh(button);
   }
   onWillDisappear(ev) {
     clearInterval(this.buttons.get(ev.action.id)?.timer);
     this.buttons.delete(ev.action.id);
   }
   async onKeyDown(ev) {
-    await this.refresh(ev.action, ev.payload.settings.configDir);
+    await this.refresh(ev.action);
   }
-  async refresh(button, configDir) {
+  /** Changed in the settings screen */
+  async onDidReceiveSettings(ev) {
+    const state = this.buttons.get(ev.action.id);
+    if (!state || (state.configDir ?? "") === (ev.payload.settings.configDir ?? "")) return;
+    state.configDir = ev.payload.settings.configDir;
+    state.last = null;
+    await this.refresh(ev.action);
+  }
+  /** The settings screen has opened and wants the list of accounts */
+  async onSendToPlugin(ev) {
+    await ev.action.sendToPropertyInspector({ accounts: await detectAccounts() });
+  }
+  async refresh(button) {
     const state = this.buttons.get(button.id);
     if (!state || state.busy) return;
     state.busy = true;
     try {
-      const usage = await readUsage(configDir);
+      let configDir;
+      let usage;
+      do {
+        configDir = state.configDir;
+        usage = await readUsage(configDir);
+      } while (state.configDir !== configDir);
       if (!usage) streamDeck.logger.warn("Could not read plan usage; is Claude Code signed in?");
       state.last = usage ?? state.last;
       await button.setImage(usageImage(state.last, !usage && state.last !== null));

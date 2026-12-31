@@ -1,5 +1,8 @@
-import streamDeck, { action, Action, KeyDownEvent, SingletonAction, WillAppearEvent, WillDisappearEvent } from '@elgato/streamdeck';
+import streamDeck, {
+  action, Action, DidReceiveSettingsEvent, KeyDownEvent, SendToPluginEvent, SingletonAction, WillAppearEvent, WillDisappearEvent,
+} from '@elgato/streamdeck';
 import { DesktopSessionClient } from '../services/DesktopSessionClient';
+import { detectProjects, pickUnused } from '../services/detect';
 import { openDesktopSession } from '../services/openDesktopSession';
 import { openProject, projectImage, summarizeProject } from '../services/project';
 
@@ -25,7 +28,20 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
   override async onWillAppear(ev: WillAppearEvent<ProjectSettings>): Promise<void> {
     this.buttons.set(ev.action.id, { button: ev.action, settings: ev.payload.settings, shown: '' });
     this.timer ??= setInterval(() => void this.poll(), POLL_MS);
+    await this.pickProject(ev.action);
     await this.poll();
+  }
+
+  /** Changed in the settings screen */
+  override async onDidReceiveSettings(ev: DidReceiveSettingsEvent<ProjectSettings>): Promise<void> {
+    const entry = this.buttons.get(ev.action.id);
+    if (entry) entry.settings = ev.payload.settings;
+    await this.poll();
+  }
+
+  /** The settings screen has opened and wants the list of projects */
+  override async onSendToPlugin(ev: SendToPluginEvent<object, ProjectSettings>): Promise<void> {
+    await ev.action.sendToPropertyInspector({ projects: await detectProjects() });
   }
 
   override onWillDisappear(ev: WillDisappearEvent<ProjectSettings>): void {
@@ -45,6 +61,19 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
       streamDeck.logger.warn(`Could not open the project: ${err}`);
       await ev.action.showAlert();
     }
+  }
+
+  /** Set a newly added button to a project that isn't on another button yet */
+  private async pickProject(button: Action): Promise<void> {
+    const isNew = ({ name, folder, url }: ProjectSettings) => !name && !folder && !url;
+    const entry = this.buttons.get(button.id);
+    if (!entry || !isNew(entry.settings)) return;
+    const projects = await detectProjects();
+    // Nothing below waits before the choice is stored, so two new buttons can't pick the same one
+    const project = pickUnused(projects, [...this.buttons.values()].map(other => other.settings));
+    if (!project || !isNew(entry.settings)) return;
+    entry.settings = { ...project };
+    await button.setSettings(entry.settings);
   }
 
   private async poll(): Promise<void> {

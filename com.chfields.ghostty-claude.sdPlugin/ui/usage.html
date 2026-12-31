@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Claude Usage</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <div class="row"><label for="account">Account</label><select id="account"></select></div>
+  <p>The Claude Code sign-in to read usage from. If the button shows no reading, that account may be signed out or not on a Claude plan.</p>
+  <script src="settings.js"></script>
+  <script>
+    const account = document.getElementById('account');
+    const page = startSettings((settings, detected) => {
+      const current = settings.configDir ?? '';
+      const choices = (detected?.accounts ?? [{ configDir: '', name: 'Default (~/.claude)' }]).map(a => [a.configDir, a.name]);
+      if (!choices.some(([value]) => value === current)) choices.push([current, current]);
+      fillSelect(account, choices, current);
+    });
+    account.onchange = () => page.save({ configDir: account.value });
+  </script>
+</body>
+</html>

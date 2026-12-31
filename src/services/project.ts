@@ -24,11 +24,16 @@ export function summarizeProject(items: DeckItem[], folder: string): ProjectSumm
   };
 }
 
+/** The id in a project's claude.ai address, or undefined if it isn't one */
+export function projectId(address: string | undefined): string | undefined {
+  return address?.trim().match(/^https:\/\/claude\.ai\/code\/project\/(chan_\w{6,120})(?:[/?#]|$)/)?.[1];
+}
+
 /** Open a project in the Claude app, given its claude.ai address */
 export async function openProject(
   address: string | undefined, open: (url: string) => Promise<unknown> = openUrl,
 ): Promise<void> {
-  const id = address?.match(/^https:\/\/claude\.ai\/code\/project\/(chan_\w{6,120})(?:[/?#]|$)/)?.[1];
+  const id = projectId(address);
   if (!id) {
     throw new Error('Not a Claude project address');
   }

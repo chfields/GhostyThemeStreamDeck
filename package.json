@@ -1,6 +1,6 @@
 {
   "name": "ghosty-theme-streamdeck",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Stream Deck plugin for Ghostty window management with Claude state indicators",
   "main": "com.chfields.ghostty-claude.sdPlugin/bin/plugin.js",
   "scripts": {
