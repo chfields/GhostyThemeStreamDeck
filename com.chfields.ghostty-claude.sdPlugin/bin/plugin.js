@@ -225,7 +225,7 @@ var require_limiter = __commonJS({
 var require_permessage_deflate = __commonJS({
   "node_modules/ws/lib/permessage-deflate.js"(exports2, module2) {
     "use strict";
-    var zlib = require("zlib");
+    var zlib2 = require("zlib");
     var bufferUtil = require_buffer_util();
     var Limiter = require_limiter();
     var { kStatusCode } = require_constants();
@@ -492,8 +492,8 @@ var require_permessage_deflate = __commonJS({
         const endpoint = this._isServer ? "client" : "server";
         if (!this._inflate) {
           const key = `${endpoint}_max_window_bits`;
-          const windowBits = typeof this.params[key] !== "number" ? zlib.Z_DEFAULT_WINDOWBITS : this.params[key];
-          this._inflate = zlib.createInflateRaw({
+          const windowBits = typeof this.params[key] !== "number" ? zlib2.Z_DEFAULT_WINDOWBITS : this.params[key];
+          this._inflate = zlib2.createInflateRaw({
             ...this._options.zlibInflateOptions,
             windowBits
           });
@@ -543,8 +543,8 @@ var require_permessage_deflate = __commonJS({
         const endpoint = this._isServer ? "server" : "client";
         if (!this._deflate) {
           const key = `${endpoint}_max_window_bits`;
-          const windowBits = typeof this.params[key] !== "number" ? zlib.Z_DEFAULT_WINDOWBITS : this.params[key];
-          this._deflate = zlib.createDeflateRaw({
+          const windowBits = typeof this.params[key] !== "number" ? zlib2.Z_DEFAULT_WINDOWBITS : this.params[key];
+          this._deflate = zlib2.createDeflateRaw({
             ...this._options.zlibDeflateOptions,
             windowBits
           });
@@ -554,7 +554,7 @@ var require_permessage_deflate = __commonJS({
         }
         this._deflate[kCallback] = callback;
         this._deflate.write(data);
-        this._deflate.flush(zlib.Z_SYNC_FLUSH, () => {
+        this._deflate.flush(zlib2.Z_SYNC_FLUSH, () => {
           if (!this._deflate) {
             return;
           }
@@ -576,14 +576,14 @@ var require_permessage_deflate = __commonJS({
       }
     };
     module2.exports = PerMessageDeflate;
-    function deflateOnData(chunk) {
-      this[kBuffers].push(chunk);
-      this[kTotalLength] += chunk.length;
+    function deflateOnData(chunk2) {
+      this[kBuffers].push(chunk2);
+      this[kTotalLength] += chunk2.length;
     }
-    function inflateOnData(chunk) {
-      this[kTotalLength] += chunk.length;
+    function inflateOnData(chunk2) {
+      this[kTotalLength] += chunk2.length;
       if (this[kPerMessageDeflate]._maxPayload < 1 || this[kTotalLength] <= this[kPerMessageDeflate]._maxPayload) {
-        this[kBuffers].push(chunk);
+        this[kBuffers].push(chunk2);
         return;
       }
       this[kError] = new RangeError("Max payload size exceeded");
@@ -877,10 +877,10 @@ var require_receiver = __commonJS({
        * @param {Function} cb Callback
        * @private
        */
-      _write(chunk, encoding, cb) {
+      _write(chunk2, encoding, cb) {
         if (this._opcode === 8 && this._state == GET_INFO) return cb();
-        this._bufferedBytes += chunk.length;
-        this._buffers.push(chunk);
+        this._bufferedBytes += chunk2.length;
+        this._buffers.push(chunk2);
         this.startLoop(cb);
       }
       /**
@@ -2255,9 +2255,9 @@ var require_extension = __commonJS({
         return configurations.map((params) => {
           return [extension].concat(
             Object.keys(params).map((k) => {
-              let values2 = params[k];
-              if (!Array.isArray(values2)) values2 = [values2];
-              return values2.map((v) => v === true ? k : `${k}=${v}`).join("; ");
+              let values3 = params[k];
+              if (!Array.isArray(values3)) values3 = [values3];
+              return values3.map((v) => v === true ? k : `${k}=${v}`).join("; ");
             })
           ).join("; ");
         }).join(", ");
@@ -2311,7 +2311,7 @@ var require_websocket = __commonJS({
        * @param {(String|String[])} [protocols] The subprotocols
        * @param {Object} [options] Connection options
        */
-      constructor(address, protocols, options) {
+      constructor(address2, protocols, options) {
         super();
         this._binaryType = BINARY_TYPES[0];
         this._closeCode = 1006;
@@ -2327,7 +2327,7 @@ var require_websocket = __commonJS({
         this._receiver = null;
         this._sender = null;
         this._socket = null;
-        if (address !== null) {
+        if (address2 !== null) {
           this._bufferedAmount = 0;
           this._isServer = false;
           this._redirects = 0;
@@ -2341,7 +2341,7 @@ var require_websocket = __commonJS({
               protocols = [protocols];
             }
           }
-          initAsClient(this, address, protocols, options);
+          initAsClient(this, address2, protocols, options);
         } else {
           this._autoPong = options.autoPong;
           this._closeTimeout = options.closeTimeout;
@@ -2742,7 +2742,7 @@ var require_websocket = __commonJS({
     WebSocket2.prototype.addEventListener = addEventListener;
     WebSocket2.prototype.removeEventListener = removeEventListener;
     module2.exports = WebSocket2;
-    function initAsClient(websocket, address, protocols, options) {
+    function initAsClient(websocket, address2, protocols, options) {
       const opts = {
         allowSynchronousEvents: true,
         autoPong: true,
@@ -2771,13 +2771,13 @@ var require_websocket = __commonJS({
         );
       }
       let parsedUrl;
-      if (address instanceof URL2) {
-        parsedUrl = address;
+      if (address2 instanceof URL2) {
+        parsedUrl = address2;
       } else {
         try {
-          parsedUrl = new URL2(address);
+          parsedUrl = new URL2(address2);
         } catch (e) {
-          throw new SyntaxError(`Invalid URL: ${address}`);
+          throw new SyntaxError(`Invalid URL: ${address2}`);
         }
       }
       if (parsedUrl.protocol === "http:") {
@@ -2912,7 +2912,7 @@ var require_websocket = __commonJS({
           req.abort();
           let addr;
           try {
-            addr = new URL2(location, address);
+            addr = new URL2(location, address2);
           } catch (e) {
             const err = new SyntaxError(`Invalid URL: ${location}`);
             emitErrorAndClose(websocket, err);
@@ -3117,8 +3117,8 @@ var require_websocket = __commonJS({
       this.removeListener("end", socketOnEnd);
       websocket._readyState = WebSocket2.CLOSING;
       if (!this._readableState.endEmitted && !websocket._closeFrameReceived && !websocket._receiver._writableState.errorEmitted && this._readableState.length !== 0) {
-        const chunk = this.read(this._readableState.length);
-        websocket._receiver.write(chunk);
+        const chunk2 = this.read(this._readableState.length);
+        websocket._receiver.write(chunk2);
       }
       websocket._receiver.end();
       this[kWebSocket] = void 0;
@@ -3130,8 +3130,8 @@ var require_websocket = __commonJS({
         websocket._receiver.on("finish", receiverOnFinish);
       }
     }
-    function socketOnData(chunk) {
-      if (!this[kWebSocket]._receiver.write(chunk)) {
+    function socketOnData(chunk2) {
+      if (!this[kWebSocket]._receiver.write(chunk2)) {
         this.pause();
       }
     }
@@ -3215,7 +3215,7 @@ var require_stream = __commonJS({
       };
       duplex._final = function(callback) {
         if (ws.readyState === ws.CONNECTING) {
-          ws.once("open", function open() {
+          ws.once("open", function open2() {
             duplex._final(callback);
           });
           return;
@@ -3234,14 +3234,14 @@ var require_stream = __commonJS({
       duplex._read = function() {
         if (ws.isPaused) ws.resume();
       };
-      duplex._write = function(chunk, encoding, callback) {
+      duplex._write = function(chunk2, encoding, callback) {
         if (ws.readyState === ws.CONNECTING) {
-          ws.once("open", function open() {
-            duplex._write(chunk, encoding, callback);
+          ws.once("open", function open2() {
+            duplex._write(chunk2, encoding, callback);
           });
           return;
         }
-        ws.send(chunk, callback);
+        ws.send(chunk2, callback);
       };
       duplex.on("end", duplexOnEnd);
       duplex.on("error", duplexOnError);
@@ -3867,10 +3867,10 @@ var DidReceiveGlobalSettingsEvent = class extends Event {
   }
 };
 function getSettings(connection, context) {
-  return new Promise((resolve2) => {
+  return new Promise((resolve3) => {
     const callback = (ev) => {
       if (ev.context == context) {
-        resolve2(ev.payload.settings);
+        resolve3(ev.payload.settings);
         connection.removeListener("didReceiveSettings", callback);
       }
     };
@@ -4321,8 +4321,8 @@ var EventEmitter = class {
       return false;
     }
     for (let i = 0; i < listeners.length; ) {
-      const { listener, once } = listeners[i];
-      if (once) {
+      const { listener, once: once2 } = listeners[i];
+      if (once2) {
         listeners.splice(i, 1);
       } else {
         i++;
@@ -4467,8 +4467,8 @@ var PromiseCompletionSource = class {
    * Wraps an underlying Promise{T}, exposing the resolve and reject delegates as methods, allowing for it to be awaited, resolved, or rejected externally.
    */
   constructor() {
-    this._promise = new Promise((resolve2, reject) => {
-      this._resolve = resolve2;
+    this._promise = new Promise((resolve3, reject) => {
+      this._resolve = resolve3;
       this._reject = reject;
     });
   }
@@ -4825,8 +4825,8 @@ var DeviceClient = class {
   }
 };
 var __isDebugMode = void 0;
-function get(path8, source) {
-  const props = path8.split(".");
+function get(path10, source) {
+  const props = path10.split(".");
   return props.reduce((obj, prop) => obj && obj[prop], source);
 }
 function isDebugMode() {
@@ -5186,11 +5186,11 @@ function getManifest() {
   return manifest ??= readManifest();
 }
 function readManifest() {
-  const path8 = (0, import_node_path.join)(process.cwd(), "manifest.json");
-  if (!(0, import_node_fs.existsSync)(path8)) {
+  const path10 = (0, import_node_path.join)(process.cwd(), "manifest.json");
+  if (!(0, import_node_fs.existsSync)(path10)) {
     throw new Error("Failed to read manifest.json as the file does not exist.");
   }
-  return JSON.parse((0, import_node_fs.readFileSync)(path8, {
+  return JSON.parse((0, import_node_fs.readFileSync)(path10, {
     encoding: "utf-8",
     flag: "r"
   }).toString());
@@ -5258,8 +5258,8 @@ var SettingsClient = class {
    * @returns Promise containing the plugin's global settings.
    */
   getGlobalSettings() {
-    return new Promise((resolve2) => {
-      this.connection.once("didReceiveGlobalSettings", (ev) => resolve2(ev.payload.settings));
+    return new Promise((resolve3) => {
+      this.connection.once("didReceiveGlobalSettings", (ev) => resolve3(ev.payload.settings));
       this.connection.send({
         event: "getGlobalSettings",
         context: this.connection.registrationParameters.pluginUUID
@@ -5560,8 +5560,8 @@ var SingletonAction = class {
 var streamDeck = new StreamDeck();
 
 // src/actions/GhosttyWindowAction.ts
-var fs4 = __toESM(require("node:fs"));
-var path5 = __toESM(require("node:path"));
+var fs7 = __toESM(require("node:fs"));
+var path6 = __toESM(require("node:path"));
 
 // src/services/ThemePickerClient.ts
 var fs2 = __toESM(require("fs"));
@@ -5606,8 +5606,8 @@ var ThemePickerClient = class {
   /**
    * Make an HTTP request to the API
    */
-  request(method, path8) {
-    return new Promise(async (resolve2, reject) => {
+  request(method, path10) {
+    return new Promise(async (resolve3, reject) => {
       const port = await this.getPort();
       if (!port) {
         reject(new Error("GhosttyThemePicker not running (no port file)"));
@@ -5616,7 +5616,7 @@ var ThemePickerClient = class {
       const options = {
         hostname: "localhost",
         port,
-        path: path8,
+        path: path10,
         method,
         headers: {
           "Content-Type": "application/json"
@@ -5625,13 +5625,13 @@ var ThemePickerClient = class {
       };
       const req = http.request(options, (res) => {
         let data = "";
-        res.on("data", (chunk) => {
-          data += chunk;
+        res.on("data", (chunk2) => {
+          data += chunk2;
         });
         res.on("end", () => {
           if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
             try {
-              resolve2(JSON.parse(data));
+              resolve3(JSON.parse(data));
             } catch {
               reject(new Error("Invalid JSON response"));
             }
@@ -5848,14 +5848,14 @@ var DesktopSessionClient = class {
 function toRecord(json) {
   const sessionId = text(json?.sessionId);
   if (!json || !sessionId) return null;
-  const spawn = json.remoteControlSpawn;
+  const spawn2 = json.remoteControlSpawn;
   return {
     sessionId,
     cliSessionId: text(json.cliSessionId),
     title: text(json.title),
     cwd: text(json.cwd) ?? "",
     isArchived: json.isArchived === true,
-    projectFolder: spawn?.projectThreadChild === true ? text(spawn.folder) : void 0
+    projectFolder: spawn2?.projectThreadChild === true ? text(spawn2.folder) : void 0
   };
 }
 function text(value) {
@@ -5901,11 +5901,222 @@ var import_node_child_process = require("node:child_process");
 var import_node_util = require("node:util");
 var DESKTOP_ID = /^local_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 var openUrl = (url) => (0, import_node_util.promisify)(import_node_child_process.execFile)("/usr/bin/open", [url]);
-async function openDesktopSession(id, open = openUrl) {
+async function openDesktopSession(id, open2 = openUrl) {
   if (!DESKTOP_ID.test(id)) {
     throw new Error(`Not a desktop session id: ${id}`);
   }
-  await open(`claude://code/continue?session=${id}`);
+  await open2(`claude://code/continue?session=${id}`);
+}
+
+// src/services/OpenAiSessionClient.ts
+var import_node_child_process4 = require("node:child_process");
+var fs5 = __toESM(require("node:fs/promises"));
+var os3 = __toESM(require("node:os"));
+var path5 = __toESM(require("node:path"));
+var import_node_util4 = require("node:util");
+
+// src/services/appDatabase.ts
+var import_node_child_process2 = require("node:child_process");
+var fs4 = __toESM(require("node:fs/promises"));
+var import_node_util2 = require("node:util");
+var RETRY_MS = 5e3;
+var MAX_FAILURES = 3;
+var CachedRead = class {
+  constructor(databases, read, empty) {
+    this.databases = databases;
+    this.read = read;
+    this.empty = empty;
+    /** Which state of the files `data` came from */
+    this.version = "";
+    this.failures = 0;
+    this.retryAtMs = 0;
+    this.data = empty;
+  }
+  async get(nowMs) {
+    const version = (await Promise.all(this.databases.flatMap((db) => [db, `${db}-wal`]).map(stamp))).join();
+    if (this.version === version || nowMs < this.retryAtMs) return this.data;
+    try {
+      this.data = await this.read(nowMs);
+      this.version = version;
+      this.failures = 0;
+      this.retryAtMs = 0;
+    } catch {
+      if (++this.failures > MAX_FAILURES) {
+        this.data = this.empty;
+        this.version = "";
+      }
+      this.retryAtMs = nowMs + RETRY_MS;
+    }
+    return this.data;
+  }
+};
+async function query(db, sql) {
+  try {
+    return await run(db, "mode=ro", sql);
+  } catch (err) {
+    if (!/unable to open database file/.test(String(err)) || await stamp(`${db}-wal`) !== "-") throw err;
+    return run(db, "immutable=1", sql);
+  }
+}
+async function run(db, mode, sql) {
+  const { stdout } = await (0, import_node_util2.promisify)(import_node_child_process2.execFile)(
+    "/usr/bin/sqlite3",
+    ["-readonly", "-cmd", ".timeout 500", `file:${encodeURI(db).replace(/[?#]/g, encodeURIComponent)}?${mode}`, sql],
+    { timeout: 1500, maxBuffer: 16 * 1024 * 1024 }
+  );
+  return JSON.parse(stdout);
+}
+async function stamp(file) {
+  try {
+    const { mtimeMs, size } = await fs4.stat(file);
+    return `${mtimeMs}:${size}`;
+  } catch {
+    return "-";
+  }
+}
+
+// src/services/openaiSessions.ts
+var HOUR = 60 * 60 * 1e3;
+var RECENT_MS = HOUR;
+var ENTRY_LIFE_MS = 4 * HOUR;
+var LONGEST_TURN_MS = 24 * HOUR;
+function buildOpenAiItems({ records, activeThreads, startedChats }, asking, appRunning, nowMs) {
+  const recordById = new Map(records.map((record) => [record.id, record]));
+  const items = /* @__PURE__ */ new Map();
+  const add = (id, kind, claudeState) => {
+    const title = recordById.get(id)?.title || (kind === "chatgpt" ? "New chat" : "New thread");
+    items.set(id, { id, source: "openai", openai: kind, title, displayName: title, claudeState, workstreamName: null });
+  };
+  for (const record of records) {
+    if (nowMs - record.updatedMs < RECENT_MS) add(record.id, record.kind, "waiting");
+  }
+  if (appRunning) {
+    for (const { id, expiresMs } of startedChats) {
+      const startedMs = expiresMs - ENTRY_LIFE_MS;
+      const finished = (recordById.get(id)?.updatedMs ?? 0) >= startedMs;
+      if (!finished && nowMs - startedMs < RECENT_MS && startedMs < nowMs + 6e4) add(id, "chatgpt", "working");
+    }
+    for (const { id, sinceMs } of activeThreads) {
+      if (nowMs - sinceMs < LONGEST_TURN_MS) add(id, "codex", asking.has(id) ? "asking" : "working");
+    }
+  }
+  return [...items.values()];
+}
+var PERMISSION = /\btools\.\w*request_permissions\s*\(/;
+var QUESTION = /\btools\.\w*request_user_input\s*\(/;
+function isAskingUser(log) {
+  const open2 = /* @__PURE__ */ new Map();
+  let autoReview = false;
+  for (const line of log.split("\n")) {
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const payload = entry?.payload;
+    if (!payload) continue;
+    if (entry.type === "turn_context") {
+      autoReview = payload.approvals_reviewer === "auto_review";
+    } else if (entry.type === "event_msg" && payload.type === "task_started") {
+      open2.clear();
+    } else if (entry.type === "response_item" && /_call$/.test(String(payload.type))) {
+      const name = String(payload.name);
+      const input = String(payload.input ?? "");
+      if (name.endsWith("request_user_input") || QUESTION.test(input)) open2.set(payload.call_id, "question");
+      else if (name.endsWith("request_permissions") || PERMISSION.test(input)) open2.set(payload.call_id, "permission");
+    } else if (entry.type === "response_item" && /_call_output$/.test(String(payload.type))) {
+      open2.delete(payload.call_id);
+    }
+  }
+  return [...open2.values()].some((kind) => kind === "question" || !autoReview);
+}
+
+// src/services/openOpenAiSession.ts
+var import_node_child_process3 = require("node:child_process");
+var import_node_util3 = require("node:util");
+var OPENAI_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+async function openOpenAiSession(id, kind, open2 = (args) => (0, import_node_util3.promisify)(import_node_child_process3.execFile)("/usr/bin/open", args)) {
+  if (!OPENAI_ID.test(id)) {
+    throw new Error(`Not a ChatGPT or Codex id: ${id}`);
+  }
+  await open2(kind === "chatgpt" ? ["-b", "com.openai.codex", `https://chatgpt.com/c/${id}`] : [`codex://threads/${id}`]);
+}
+
+// src/services/OpenAiSessionClient.ts
+var EMPTY = { records: [], activeThreads: [], startedChats: [] };
+var LOG_TAIL_BYTES = 512 * 1024;
+var STARTED_SQL = `select json_group_array(json_object('id', json_extract(entry.key, '$[1]'), 'expiresMs', json_extract(entry.value, '$.expiresAtMs')))
+  from settings, json_each(settings.value) entry where settings.key = 'chatgpt-conversation-resume-tokens-v1'`;
+var OpenAiSessionClient = class {
+  constructor(homeDir = os3.homedir(), appIsRunning = chatGptIsRunning) {
+    this.appIsRunning = appIsRunning;
+    this.logs = /* @__PURE__ */ new Map();
+    this.dir = path5.join(homeDir, ".codex");
+    this.catalogDb = path5.join(this.dir, "sqlite", "codex.db");
+    this.settingsDb = path5.join(this.dir, ".codex-global-state.sqlite");
+    this.data = new CachedRead([this.catalogDb, this.settingsDb], (nowMs) => this.queryData(nowMs), EMPTY);
+  }
+  async getSessions(nowMs = Date.now()) {
+    const data = await this.data.get(nowMs);
+    const mayBeBusy = buildOpenAiItems(data, /* @__PURE__ */ new Set(), true, nowMs).some((item) => item.claudeState === "working");
+    const running = mayBeBusy && await this.appIsRunning();
+    const asking = running ? await this.readAsking(data.activeThreads.map((thread) => thread.id)) : /* @__PURE__ */ new Set();
+    return buildOpenAiItems(data, asking, running, nowMs);
+  }
+  async queryData(nowMs) {
+    const startedChats = (await query(this.settingsDb, STARTED_SQL)).filter((chat) => OPENAI_ID.test(chat.id) && typeof chat.expiresMs === "number");
+    const ids = startedChats.map((chat) => `'${chat.id}'`).join();
+    const [records, activeThreads] = await Promise.all([
+      query(this.catalogDb, `select json_group_array(json_object('id', thread_id, 'title', display_title, 'deleted', missing_candidate,
+        'kind', iif(source_kind = 'chatgpt', 'chatgpt', 'codex'), 'updatedMs', source_updated_at * 1000))
+        from local_thread_catalog where source_updated_at > ${Math.floor(nowMs / 1e3) - 3600}
+        or thread_id in (${ids}) or thread_id in (select thread_id from active_chat_turns)`),
+      query(this.catalogDb, `select json_group_array(json_object('id', thread_id, 'sinceMs', observed_at_ms)) from active_chat_turns`)
+    ]);
+    const deleted = new Set(records.filter((record) => record.deleted).map((record) => record.id));
+    return {
+      records: records.filter((record) => !record.deleted),
+      activeThreads,
+      // A deleted chat can leave its entry behind
+      startedChats: startedChats.filter((chat) => !deleted.has(chat.id))
+    };
+  }
+  async readAsking(ids) {
+    const next = /* @__PURE__ */ new Map();
+    await Promise.all(ids.filter((id) => OPENAI_ID.test(id)).map(async (id) => {
+      try {
+        const known = this.logs.get(id);
+        const file = known?.file ?? (await query(
+          path5.join(this.dir, "state_5.sqlite"),
+          `select json_group_array(rollout_path) from threads where id = '${id}'`
+        ))[0];
+        const { size } = await fs5.stat(file);
+        next.set(id, known?.size === size ? known : { file, size, asking: isAskingUser(await readEnd(file, size)) });
+      } catch {
+      }
+    }));
+    this.logs = next;
+    return new Set([...next].filter(([, log]) => log.asking).map(([id]) => id));
+  }
+};
+async function readEnd(file, size) {
+  const start = Math.max(0, size - LOG_TAIL_BYTES);
+  const handle = await fs5.open(file);
+  try {
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(size - start), 0, size - start, start);
+    return buffer.toString("utf-8", 0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+}
+async function chatGptIsRunning() {
+  try {
+    await (0, import_node_util4.promisify)(import_node_child_process4.execFile)("/usr/bin/pgrep", ["-x", "ChatGPT"]);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // src/services/WindowStateManager.ts
@@ -5922,10 +6133,12 @@ var STATE_PRIORITY = {
   // No Claude process - lowest priority
 };
 var WindowStateManager = class {
-  constructor(client = new ThemePickerClient(), desktop = new DesktopSessionClient(), openDesktop = openDesktopSession) {
+  constructor(client = new ThemePickerClient(), desktop = new DesktopSessionClient(), openDesktop = openDesktopSession, openAi = new OpenAiSessionClient(), openOpenAi = openOpenAiSession) {
     this.client = client;
     this.desktop = desktop;
     this.openDesktop = openDesktop;
+    this.openAi = openAi;
+    this.openOpenAi = openOpenAi;
     this.pollInterval = null;
     this.lastWindowsJson = "";
     this.listeners = /* @__PURE__ */ new Set();
@@ -5983,11 +6196,15 @@ var WindowStateManager = class {
     return this.currentWindows.find((w) => w.id === windowId);
   }
   /**
-   * Focus a Ghostty window, or open a desktop session in the Claude app
+   * Focus a Ghostty window, or open a session in the Claude or ChatGPT app
    */
   async focusWindow(windowId) {
-    if (this.getWindow(windowId)?.source === "desktop") {
+    const window = this.getWindow(windowId);
+    if (window?.source === "desktop") {
       return this.openDesktop(windowId);
+    }
+    if (window?.source === "openai") {
+      return this.openOpenAi(windowId, window.openai);
     }
     await this.client.focusWindow(windowId);
   }
@@ -6063,8 +6280,8 @@ var WindowStateManager = class {
     }
   }
   /**
-   * Read both sources and notify listeners if anything shown has changed.
-   * A source that fails (e.g. GhosttyThemePicker is closed) counts as empty, leaving the other.
+   * Read every source and notify listeners if anything shown has changed.
+   * A source that fails (e.g. GhosttyThemePicker is closed) counts as empty, leaving the others.
    */
   async poll() {
     if (this.pollInFlight) {
@@ -6072,7 +6289,7 @@ var WindowStateManager = class {
     }
     this.pollInFlight = true;
     try {
-      const results = await Promise.allSettled([this.client.getWindows(), this.desktop.getSessions()]);
+      const results = await Promise.allSettled([this.client.getWindows(), this.desktop.getSessions(), this.openAi.getSessions()]);
       this.update(results.flatMap((result) => result.status === "fulfilled" ? result.value : []));
     } finally {
       this.pollInFlight = false;
@@ -6121,14 +6338,97 @@ function splitTitle(title) {
     return trimmed.length > MAX_LINE ? `${trimmed.slice(0, MAX_LINE - 1).join("")}\u2026` : text2;
   });
 }
-function labelImage(svg, title) {
-  const label = splitTitle(title).map((line, index) => {
+function labelImage(svg, title, extra = "") {
+  const name = splitTitle(title).map((line, index) => {
     const y = 32 + index * 26;
     return `${svgText(y + 1.5, 22, line, "#1F2937", 73.5)}
 ${svgText(y, 22, line)}`;
   }).join("\n");
+  const label = [name, extra].filter(Boolean).join("\n");
   return `data:image/svg+xml,${encodeURIComponent(label ? svg.replace(/<\/svg>\s*$/, `${label}
 </svg>`) : svg)}`;
+}
+
+// src/services/appLogos.ts
+var fs6 = __toESM(require("node:fs"));
+var zlib = __toESM(require("node:zlib"));
+var OPENAI_FILE = "/Applications/ChatGPT.app/Contents/Resources/chatgptTemplate@2x.png";
+var CLAUDE_FILE = "/Applications/Claude.app/Contents/Resources/TrayIconTemplate@3x.png";
+var loaded = /* @__PURE__ */ new Map();
+var openAiLogo = () => appLogo(OPENAI_FILE);
+var claudeLogo = () => appLogo(CLAUDE_FILE);
+function appLogo(file) {
+  let logo = loaded.get(file);
+  if (logo === void 0) {
+    logo = null;
+    try {
+      const dark = fs6.readFileSync(file);
+      const white = whiten(dark);
+      if (white) logo = { white: address(white), dark: address(dark) };
+    } catch {
+    }
+    loaded.set(file, logo);
+  }
+  return logo;
+}
+function drawLogo(logo, x, y, size) {
+  const image = (href, offset) => `<image x="${x + offset}" y="${y + offset}" width="${size}" height="${size}" xlink:href="${href}" xmlns:xlink="http://www.w3.org/1999/xlink"/>`;
+  return `${image(logo.dark, 1.5)}
+${image(logo.white, 0)}`;
+}
+function openAiBadge(kind, logo, large = false) {
+  const label = (text2, x) => `${svgText(132.5, 13, text2, "#1F2937", x + 1.5)}
+${svgText(131, 13, text2, "#FFFFFF", x)}`;
+  if (!logo) return kind === "codex" ? label("Codex", 28) : label("GPT", 24);
+  return `${large ? drawLogo(logo, 50, 84, 44) : drawLogo(logo, 9, 105, 30)}${kind === "codex" ? `
+${label("Codex", 115)}` : ""}`;
+}
+function whiten(png) {
+  try {
+    if (png.toString("latin1", 1, 4) !== "PNG") return null;
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    if (png[24] !== 8 || png[25] !== 6 || png[28] !== 0) return null;
+    const parts = [];
+    for (let at = 8; at < png.length; at += png.readUInt32BE(at) + 12) {
+      if (png.toString("latin1", at + 4, at + 8) === "IDAT") parts.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
+    }
+    const raw = zlib.inflateSync(Buffer.concat(parts));
+    const stride = width * 4 + 1;
+    const out = Buffer.alloc(stride * height, 255);
+    for (let row = 0; row < height; row++) {
+      const start = row * stride;
+      const filter = raw[start];
+      out[start] = 0;
+      for (let i = start + 4; i < start + stride; i += 4) {
+        const left = i - start > 4 ? out[i - 4] : 0;
+        const up = row > 0 ? out[i - stride] : 0;
+        const upLeft = row > 0 && i - start > 4 ? out[i - stride - 4] : 0;
+        const add = [0, left, up, left + up >> 1, paeth(left, up, upLeft)][filter];
+        if (add === void 0) return null;
+        out[i] = raw[i] + add & 255;
+      }
+    }
+    return Buffer.concat([png.subarray(0, 33), chunk("IDAT", zlib.deflateSync(out)), chunk("IEND", Buffer.alloc(0))]);
+  } catch {
+    return null;
+  }
+}
+function paeth(left, up, upLeft) {
+  const estimate = left + up - upLeft;
+  const [a, b, c] = [left, up, upLeft].map((value) => Math.abs(estimate - value));
+  return a <= b && a <= c ? left : b <= c ? up : upLeft;
+}
+function chunk(type, data) {
+  const out = Buffer.alloc(data.length + 12);
+  out.writeUInt32BE(data.length, 0);
+  out.write(type, 4, "latin1");
+  data.copy(out, 8);
+  out.writeUInt32BE(zlib.crc32(out.subarray(4, data.length + 8)), data.length + 8);
+  return out;
+}
+function address(png) {
+  return `data:image/png;base64,${png.toString("base64")}`;
 }
 
 // src/actions/GhosttyWindowAction.ts
@@ -6228,7 +6528,7 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
       try {
         await stateManager.focusWindow(window.id);
         lastRenderedState.delete(actionId);
-        await this.draw(actionInstance, this.stateImage(window), "...");
+        await this.draw(actionInstance, this.stateImage(window), "...", window);
         setTimeout(async () => {
           if (stateManager) {
             await this.updateButton(actionInstance, buttonIndex, stateManager.getWindows());
@@ -6436,14 +6736,16 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
     const stateKey = `${window.id}|${window.claudeState}|${displayName}`;
     if (lastRenderedState.get(actionId) === stateKey) return;
     lastRenderedState.set(actionId, stateKey);
-    await this.draw(actionInstance, this.stateImage(window), displayName);
+    await this.draw(actionInstance, this.stateImage(window), displayName, window);
   }
   stateImage(window) {
+    if (window.openai && window.claudeState === "waiting") return "images/waiting-plain";
     return STATE_IMAGES[window.claudeState] || STATE_IMAGES.notRunning;
   }
   /** Draw a button: its icon with a name over it, in the same font as the project button */
-  async draw(actionInstance, image, title) {
-    await actionInstance.setImage(labelImage(iconSvg(image), title));
+  async draw(actionInstance, image, title, item) {
+    const badge = item?.openai ? openAiBadge(item.openai, openAiLogo(), item.claudeState === "waiting") : "";
+    await actionInstance.setImage(labelImage(iconSvg(image), title, badge));
   }
 };
 _init = __decoratorStart(_a);
@@ -6453,21 +6755,177 @@ var icons = /* @__PURE__ */ new Map();
 function iconSvg(image) {
   let svg = icons.get(image);
   if (svg === void 0) {
-    svg = fs4.readFileSync(path5.join(__dirname, "..", `${image}.svg`), "utf-8");
+    svg = fs7.readFileSync(path6.join(__dirname, "..", `${image}.svg`), "utf-8");
     icons.set(image, svg);
   }
   return svg;
 }
 
+// src/services/openaiUsage.ts
+var import_node_child_process5 = require("node:child_process");
+var os4 = __toESM(require("node:os"));
+var import_node_readline = require("node:readline");
+var WEEK_MINS = 7 * 24 * 60;
+var FIVE_HOUR_MINS = 5 * 60;
+var CODEX = {
+  command: "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+  args: ["app-server"]
+};
+function weeklyUsage(limits) {
+  const find = (mins, format) => {
+    const limit = [limits?.primary, limits?.secondary].find((each) => each?.windowDurationMins === mins);
+    if (typeof limit?.usedPercent !== "number") return null;
+    return { percent: Math.round(limit.usedPercent), resets: limit.resetsAt ? format(new Date(limit.resetsAt * 1e3)) : null };
+  };
+  const week = find(WEEK_MINS, (date) => date.toLocaleDateString("en-US", { month: "short", day: "numeric" }));
+  const fiveHour = find(FIVE_HOUR_MINS, (date) => date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s/g, " "));
+  return week && { ...week, ...fiveHour && { fiveHour } };
+}
+function readOpenAiUsage(program = CODEX, timeoutMs = 2e4) {
+  return new Promise((resolve3) => {
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(OPENAI_|CODEX_)/.test(name)));
+    const child = (0, import_node_child_process5.spawn)(program.command, program.args, { env, cwd: os4.tmpdir(), stdio: ["pipe", "pipe", "ignore"] });
+    const finish = (usage) => {
+      clearTimeout(timer);
+      child.kill();
+      setTimeout(() => child.kill("SIGKILL"), 2e3).unref();
+      resolve3(usage);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    const send = (message) => child.stdin.write(`${JSON.stringify(message)}
+`);
+    child.on("error", () => finish(null));
+    child.on("exit", () => finish(null));
+    child.stdin.on("error", () => finish(null));
+    (0, import_node_readline.createInterface)({ input: child.stdout }).on("line", (line) => {
+      let message;
+      try {
+        message = JSON.parse(line);
+      } catch {
+        return;
+      }
+      if (message?.id === 1) {
+        send({ method: "initialized" });
+        send({ id: 2, method: "account/rateLimits/read" });
+      } else if (message?.id === 2) {
+        finish(weeklyUsage(message.result?.rateLimits));
+      }
+    });
+    send({ id: 1, method: "initialize", params: { clientInfo: { name: "stream-deck-usage", version: "1.0.0" } } });
+  });
+}
+
+// src/services/planUsage.ts
+var import_node_child_process6 = require("node:child_process");
+var fs8 = __toESM(require("node:fs"));
+var os5 = __toESM(require("node:os"));
+var path7 = __toESM(require("node:path"));
+var import_node_util5 = require("node:util");
+function parseUsage(text2) {
+  const read = (name, resets) => {
+    const line = text2.match(new RegExp(`^${name}: (\\d+)% used.*$`, "m"));
+    return line && { percent: Number(line[1]), resets: line[0].match(resets)?.[1] ?? null };
+  };
+  const week = read("Current week \\(all models\\)", /resets (\w+ \d+)/);
+  const fiveHour = read("Current session", /resets .*?(\d+(?::\d+)?[ap]m)/);
+  return week && { ...week, ...fiveHour && { fiveHour } };
+}
+async function readUsage(configDir, run2 = runClaude, baseEnv = process.env) {
+  const env = Object.fromEntries(
+    Object.entries(baseEnv).filter(([name]) => !/^(CLAUDE|ANTHROPIC_|AWS_)/.test(name))
+  );
+  env.USER ??= os5.userInfo().username;
+  if (configDir) env.CLAUDE_CONFIG_DIR = configDir;
+  try {
+    return parseUsage(await run2(["-p", "/usage", "--no-session-persistence", "--safe-mode"], env));
+  } catch {
+    return null;
+  }
+}
+async function runClaude(args, env) {
+  const command = [path7.join(os5.homedir(), ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"].find((file) => fs8.existsSync(file)) ?? "claude";
+  const running = (0, import_node_util5.promisify)(import_node_child_process6.execFile)(command, args, { env, cwd: os5.tmpdir(), timeout: 6e4 });
+  running.child.stdin?.end();
+  return (await running).stdout;
+}
+var COLOURS = { ok: "#22C55E", high: "#F59E0B", full: "#EF4444", old: "#6B7280" };
+function usageImage(usage, old, owner) {
+  const fiveHour = usage?.fiveHour;
+  const tightest = fiveHour && usage && fiveHour.percent > usage.percent ? fiveHour : usage;
+  const levelOf = (limit) => old || !limit ? "old" : limit.percent >= 90 ? "full" : limit.percent >= 70 ? "high" : "ok";
+  const bar = (limit, y, height) => `<rect x="16" y="${y}" width="112" height="${height}" rx="${height / 2}" fill="#374151"/>
+<rect x="16" y="${y}" width="${112 * Math.min(limit?.percent ?? 0, 100) / 100}" height="${height}" rx="${height / 2}" fill="${COLOURS[levelOf(limit)]}"/>`;
+  const row = (label, limit, y) => `${svgText(y, 19, label, "#D1D5DB", label.length > 2 ? 40 : 27)}
+${svgText(y, 23, `${limit.percent}%`, "#FFFFFF", limit.percent >= 100 ? 98 : 104)}
+${bar(limit, y + 7, 8)}`;
+  const body = usage && fiveHour ? `${row("5h", fiveHour, 62)}
+${row("Week", usage, 99)}` : `${svgText(82, 46, usage ? `${usage.percent}%` : "--")}
+${bar(usage, 96, 12)}`;
+  const footer = old ? "not updated" : !tightest ? "no reading" : tightest.resets ? `resets ${tightest.resets}` : "";
+  const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-level="${levelOf(tightest)}">
+<rect width="144" height="144" rx="16" fill="#1F2937"/>
+${owner.logo ? drawLogo(owner.logo, 12, 14, 24) : ""}${svgText(32, 20, owner.title, "#D1D5DB", owner.logo ? 82 : 72)}
+${body}
+${svgText(fiveHour ? 133 : 130, fiveHour ? 15 : 17, footer, "#D1D5DB")}
+</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+// src/actions/OpenAiUsageAction.ts
+var REFRESH_MS = 10 * 60 * 1e3;
+var _OpenAiUsageAction_decorators, _init2, _a2;
+_OpenAiUsageAction_decorators = [action({ UUID: "com.chfields.ghostty-claude.openai-usage" })];
+var OpenAiUsageAction = class extends (_a2 = SingletonAction) {
+  constructor() {
+    super(...arguments);
+    this.buttons = /* @__PURE__ */ new Map();
+    this.timer = null;
+    this.last = null;
+    this.reading = null;
+  }
+  async onWillAppear(ev) {
+    this.buttons.set(ev.action.id, ev.action);
+    this.timer ??= setInterval(() => void this.refresh(), REFRESH_MS);
+    await this.refresh();
+  }
+  onWillDisappear(ev) {
+    this.buttons.delete(ev.action.id);
+    if (this.buttons.size === 0 && this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+  async onKeyDown(_ev) {
+    await this.refresh();
+  }
+  /** There is one ChatGPT sign-in, so every button shows the same reading */
+  refresh() {
+    this.reading ??= this.read().finally(() => {
+      this.reading = null;
+    });
+    return this.reading;
+  }
+  async read() {
+    const usage = await readOpenAiUsage();
+    if (!usage) streamDeck.logger.warn("Could not read Codex usage; is the ChatGPT app installed and signed in?");
+    this.last = usage ?? this.last;
+    const image = usageImage(this.last, !usage && this.last !== null, { title: "OpenAI", logo: openAiLogo() });
+    await Promise.allSettled([...this.buttons.values()].map((button) => button.setImage(image)));
+  }
+};
+_init2 = __decoratorStart(_a2);
+OpenAiUsageAction = __decorateElement(_init2, 0, "OpenAiUsageAction", _OpenAiUsageAction_decorators, OpenAiUsageAction);
+__runInitializers(_init2, 1, OpenAiUsageAction);
+
 // src/services/detect.ts
-var fs5 = __toESM(require("node:fs/promises"));
-var os3 = __toESM(require("node:os"));
-var path6 = __toESM(require("node:path"));
+var fs9 = __toESM(require("node:fs/promises"));
+var os6 = __toESM(require("node:os"));
+var path8 = __toESM(require("node:path"));
 
 // src/services/project.ts
-function summarizeProject(items, folder) {
-  const wanted = trimSlash(folder);
-  const sessions = items.filter((item) => item.projectFolder !== void 0 && trimSlash(item.projectFolder) === wanted).sort((a, b) => STATE_PRIORITY[b.claudeState] - STATE_PRIORITY[a.claudeState] || a.id.localeCompare(b.id));
+function summarizeProject(items, project) {
+  const belongs = ({ id, projectFolder }) => typeof project === "string" ? projectFolder !== void 0 && trimSlash(projectFolder) === trimSlash(project) : project.has(id);
+  const sessions = items.filter(belongs).sort((a, b) => STATE_PRIORITY[b.claudeState] - STATE_PRIORITY[a.claudeState] || a.id.localeCompare(b.id));
   const top = sessions[0];
   return {
     state: top?.claudeState ?? null,
@@ -6478,17 +6936,20 @@ function summarizeProject(items, folder) {
 function isNewButton({ name, folder, url }) {
   return name === void 0 && folder === void 0 && url === void 0;
 }
-function projectId(address) {
-  return address?.trim().match(/^https:\/\/claude\.ai\/code\/project\/(chan_\w{6,120})(?:[/?#]|$)/)?.[1];
+function projectId(address2) {
+  return address2?.trim().match(/^https:\/\/claude\.ai\/code\/project\/(chan_\w{6,120})(?:[/?#]|$)/)?.[1];
 }
-async function openProject(address, open = openUrl) {
-  const id = projectId(address);
+function chatGptProjectId(address2) {
+  return address2?.trim().match(/^https:\/\/chatgpt\.com\/g\/(g-p-[0-9a-f]{32})(?:[-/?#]|$)/)?.[1];
+}
+async function openProject(address2, open2 = openUrl) {
+  const id = projectId(address2);
   if (!id) {
     throw new Error("Not a Claude project address");
   }
-  await open(`claude://code/project/${id}`);
+  await open2(`claude://code/project/${id}`);
 }
-var COLOURS = {
+var COLOURS2 = {
   asking: "#EF4444",
   waiting: "#F59E0B",
   running: "#10B981",
@@ -6497,15 +6958,16 @@ var COLOURS = {
   none: "#6B7280"
 };
 var MAX_NAME = 11;
-function projectImage(name, { state, count }) {
+function projectImage(name, { state, count }, logo = null, nothing = "none on this Mac") {
   const letters = [...name];
   const label = letters.length > MAX_NAME ? `${letters.slice(0, MAX_NAME - 1).join("")}\u2026` : name;
   const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-state="${state ?? "none"}">
 <rect width="144" height="144" rx="16" fill="#1F2937"/>
 ${svgText(32, 22, label)}
-<path class="folder" d="M34 52a6 6 0 0 1 6-6h20l8 9h36a6 6 0 0 1 6 6v41a6 6 0 0 1-6 6H40a6 6 0 0 1-6-6z" fill="${COLOURS[state ?? "none"]}"/>
-${count > 0 ? svgText(95, 34, String(count)) : ""}
-${state ? svgText(132, 20, state) : svgText(131, 15, "none on this Mac", "#D1D5DB")}
+<path class="folder" d="M34 52a6 6 0 0 1 6-6h20l8 9h36a6 6 0 0 1 6 6v41a6 6 0 0 1-6 6H40a6 6 0 0 1-6-6z" fill="${COLOURS2[state ?? "none"]}"/>
+${logo ? count > 0 ? drawLogo(logo, 40, 68, 30) : drawLogo(logo, 56, 65, 32) : ""}
+${count > 0 ? svgText(95, 34, String(count), "#FFFFFF", logo ? 89 : 72) : ""}
+${state ? svgText(132, 20, state) : svgText(131, 15, nothing, "#D1D5DB")}
 </svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
@@ -6514,11 +6976,11 @@ function trimSlash(folder) {
 }
 
 // src/services/detect.ts
-async function detectProjects(homeDir = os3.homedir()) {
-  const file = path6.join(homeDir, "Library", "Application Support", "Claude", "remote-control-state.json");
+async function detectProjects(homeDir = os6.homedir()) {
+  const file = path8.join(homeDir, "Library", "Application Support", "Claude", "remote-control-state.json");
   let identities;
   try {
-    identities = JSON.parse(await fs5.readFile(file, "utf-8"))?.identities;
+    identities = JSON.parse(await fs9.readFile(file, "utf-8"))?.identities;
   } catch {
     return [];
   }
@@ -6527,23 +6989,24 @@ async function detectProjects(homeDir = os3.homedir()) {
     for (const entry of values(identity?.approvedFolders)) {
       const { channel_id: id, path: approved } = entry ?? {};
       const url = `https://claude.ai/code/project/${id}`;
-      if (typeof approved !== "string" || !path6.isAbsolute(approved) || !projectId(url)) continue;
-      const folder = path6.resolve(approved);
-      found.set(`${id} ${folder}`, { url, folder, name: path6.basename(folder) });
+      if (typeof approved !== "string" || !path8.isAbsolute(approved) || !projectId(url)) continue;
+      const folder = path8.resolve(approved);
+      found.set(`${id} ${folder}`, { url, folder, name: path8.basename(folder) });
     }
   }
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name) || a.url.localeCompare(b.url));
 }
 function pickUnused(projects, buttons) {
-  const used = new Set(buttons.map((button) => projectId(button.url)));
-  return projects.find((project) => !used.has(projectId(project.url)));
+  const idOf = ({ url }) => projectId(url) ?? chatGptProjectId(url);
+  const used = new Set(buttons.map(idOf));
+  return projects.find((project) => !used.has(idOf(project)));
 }
-async function detectAccounts(homeDir = os3.homedir()) {
+async function detectAccounts(homeDir = os6.homedir()) {
   const accounts = [{ configDir: "", name: "Default (~/.claude)" }];
-  const names = await fs5.readdir(homeDir).catch(() => []);
+  const names = await fs9.readdir(homeDir).catch(() => []);
   for (const name of names.filter((n) => n.startsWith(".claude-")).sort()) {
-    const configDir = path6.join(homeDir, name);
-    if (await fs5.access(path6.join(configDir, ".claude.json")).then(() => true, () => false)) {
+    const configDir = path8.join(homeDir, name);
+    if (await fs9.access(path8.join(configDir, ".claude.json")).then(() => true, () => false)) {
       accounts.push({ configDir, name: `~/${name}` });
     }
   }
@@ -6553,14 +7016,81 @@ function values(value) {
   return typeof value === "object" && value !== null ? Object.values(value) : [];
 }
 
+// src/services/OpenAiProjects.ts
+var os7 = __toESM(require("node:os"));
+var path9 = __toESM(require("node:path"));
+var SETTINGS = ["chatgpt-sidebar-state-v2", "local-projects", "thread-project-assignments"];
+var OpenAiProjects = class {
+  constructor(homeDir = os7.homedir()) {
+    this.catalogDb = path9.join(homeDir, ".codex", "sqlite", "codex.db");
+    this.settingsDb = path9.join(homeDir, ".codex", ".codex-global-state.sqlite");
+    this.cached = new CachedRead([this.catalogDb, this.settingsDb], () => this.readChats(), []);
+  }
+  /** Projects to offer in the settings screen, by name */
+  async list() {
+    const { "chatgpt-sidebar-state-v2": accounts } = await this.readSettings().catch(() => ({}));
+    const projects = values2(accounts).flatMap((account) => values2(account.projects)).flatMap(({ id, name }) => {
+      const url = `https://chatgpt.com/g/${id}/project`;
+      return chatGptProjectId(url) && typeof name === "string" ? [{ url, folder: "", name }] : [];
+    });
+    return [...new Map(projects.map((project) => [project.url, project])).values()].sort((a, b) => a.name.localeCompare(b.name) || a.url.localeCompare(b.url));
+  }
+  /** Every chat and thread in a project, newest first */
+  chats(nowMs = Date.now()) {
+    return this.cached.get(nowMs);
+  }
+  async readChats() {
+    const [settings, rows] = await Promise.all([
+      this.readSettings(),
+      query(this.catalogDb, `select json_group_array(json_object('id', thread_id, 'project', project_id, 'cwd', cwd,
+        'kind', iif(source_kind = 'chatgpt', 'chatgpt', 'codex')))
+        from (select * from local_thread_catalog where not missing_candidate order by source_updated_at desc)`)
+    ]);
+    const linked = /* @__PURE__ */ new Map();
+    const folders = [];
+    for (const { id, rootPaths, chatGptBacking } of values2(settings["local-projects"])) {
+      const project = chatGptBacking?.projectId;
+      linked.set(id, project);
+      for (const root of Array.isArray(rootPaths) ? rootPaths : []) {
+        if (typeof root === "string") folders.push([path9.resolve(root), project]);
+      }
+    }
+    folders.sort(([a], [b]) => b.length - a.length);
+    const assigned = settings["thread-project-assignments"] ?? {};
+    const projectOf = ({ id, kind, project, cwd: cwd2 }) => {
+      if (kind === "chatgpt") return project;
+      if (assigned[id]) return linked.get(assigned[id].projectId);
+      return folders.find(([root]) => cwd2 === root || cwd2?.startsWith(`${root}/`))?.[1];
+    };
+    return rows.flatMap((row) => {
+      const project = projectOf(row);
+      return typeof project === "string" ? [{ id: row.id, kind: row.kind, project }] : [];
+    });
+  }
+  async readSettings() {
+    const keys = SETTINGS.map((key) => `'${key}'`).join();
+    const rows = await query(
+      this.settingsDb,
+      `select json_group_array(json_object('key', key, 'value', json(value))) from settings where key in (${keys})`
+    );
+    return Object.fromEntries(rows.map(({ key, value }) => [key, value]));
+  }
+};
+function values2(value) {
+  const all = typeof value === "object" && value !== null ? Object.values(value) : [];
+  return all.filter((each) => typeof each === "object" && each !== null);
+}
+
 // src/actions/ProjectAction.ts
 var POLL_MS = 1e3;
-var _ProjectAction_decorators, _init2, _a2;
+var _ProjectAction_decorators, _init3, _a3;
 _ProjectAction_decorators = [action({ UUID: "com.chfields.ghostty-claude.project" })];
-var ProjectAction = class extends (_a2 = SingletonAction) {
+var ProjectAction = class extends (_a3 = SingletonAction) {
   constructor() {
     super(...arguments);
     this.sessions = new DesktopSessionClient();
+    this.openAiSessions = new OpenAiSessionClient();
+    this.openAiProjects = new OpenAiProjects();
     this.buttons = /* @__PURE__ */ new Map();
     this.timer = null;
     this.polling = false;
@@ -6579,7 +7109,7 @@ var ProjectAction = class extends (_a2 = SingletonAction) {
   }
   /** The settings screen has opened and wants the list of projects */
   async onSendToPlugin(ev) {
-    await ev.action.sendToPropertyInspector({ projects: await detectProjects() });
+    await ev.action.sendToPropertyInspector({ projects: await this.detectAll() });
   }
   onWillDisappear(ev) {
     this.buttons.delete(ev.action.id);
@@ -6590,7 +7120,9 @@ var ProjectAction = class extends (_a2 = SingletonAction) {
   }
   async onKeyDown(ev) {
     const { folder, url } = ev.payload.settings;
+    const chatGptId = chatGptProjectId(url);
     try {
+      if (chatGptId) return await this.openChatGptProject(chatGptId);
       const { askingId } = summarizeProject(await this.sessions.getSessions(), folder ?? "");
       await (askingId ? openDesktopSession(askingId) : openProject(url));
     } catch (err) {
@@ -6598,11 +7130,20 @@ var ProjectAction = class extends (_a2 = SingletonAction) {
       await ev.action.showAlert();
     }
   }
+  async openChatGptProject(id) {
+    const chats = (await this.openAiProjects.chats()).filter((chat2) => chat2.project === id);
+    const { askingId } = summarizeProject(await this.openAiSessions.getSessions(), new Set(chats.map((chat2) => chat2.id)));
+    const chat = chats.find((each) => each.id === askingId) ?? chats[0];
+    await (chat ? openOpenAiSession(chat.id, chat.kind) : openUrl(`https://chatgpt.com/g/${id}/project`));
+  }
+  async detectAll() {
+    return [...await detectProjects(), ...await this.openAiProjects.list()];
+  }
   /** Set a newly added button to a project that isn't on another button on this page */
   async pickProject(button) {
     const entry = this.buttons.get(button.id);
     if (!entry || !isNewButton(entry.settings)) return;
-    const projects = await detectProjects();
+    const projects = await this.detectAll();
     const project = pickUnused(projects, [...this.buttons.values()].map((other) => other.settings));
     if (!project || !isNewButton(entry.settings)) return;
     entry.settings = { ...project };
@@ -6612,10 +7153,18 @@ var ProjectAction = class extends (_a2 = SingletonAction) {
     if (this.polling) return;
     this.polling = true;
     try {
-      const items = await this.sessions.getSessions();
+      const claude = once(() => this.sessions.getSessions());
+      const chatGpt = once(() => Promise.all([this.openAiSessions.getSessions(), this.openAiProjects.chats()]));
+      const summarize = async (folder, chatGptId) => {
+        if (!chatGptId) return summarizeProject(await claude(), folder);
+        const [items, chats] = await chatGpt();
+        return summarizeProject(items, new Set(chats.filter((chat) => chat.project === chatGptId).map((chat) => chat.id)));
+      };
       const results = await Promise.allSettled([...this.buttons.values()].map(async (entry) => {
-        const { name, folder } = entry.settings;
-        const image = projectImage(name || "Project", summarizeProject(items, folder ?? ""));
+        const { name, folder, url } = entry.settings;
+        const chatGptId = chatGptProjectId(url);
+        const summary = await summarize(folder ?? "", chatGptId);
+        const image = chatGptId ? projectImage(name || "Project", summary, openAiLogo(), "no recent chats") : projectImage(name || "Project", summary, claudeLogo());
         if (image !== entry.shown) {
           await entry.button.setImage(image);
           entry.shown = image;
@@ -6630,60 +7179,19 @@ var ProjectAction = class extends (_a2 = SingletonAction) {
     }
   }
 };
-_init2 = __decoratorStart(_a2);
-ProjectAction = __decorateElement(_init2, 0, "ProjectAction", _ProjectAction_decorators, ProjectAction);
-__runInitializers(_init2, 1, ProjectAction);
-
-// src/services/planUsage.ts
-var import_node_child_process2 = require("node:child_process");
-var fs6 = __toESM(require("node:fs"));
-var os4 = __toESM(require("node:os"));
-var path7 = __toESM(require("node:path"));
-var import_node_util2 = require("node:util");
-function parseUsage(text2) {
-  const line = text2.match(/^Current week \(all models\): (\d+)% used.*$/m);
-  if (!line) return null;
-  return { percent: Number(line[1]), resets: line[0].match(/resets (\w+ \d+)/)?.[1] ?? null };
-}
-async function readUsage(configDir, run = runClaude, baseEnv = process.env) {
-  const env = Object.fromEntries(
-    Object.entries(baseEnv).filter(([name]) => !/^(CLAUDE|ANTHROPIC_|AWS_)/.test(name))
-  );
-  env.USER ??= os4.userInfo().username;
-  if (configDir) env.CLAUDE_CONFIG_DIR = configDir;
-  try {
-    return parseUsage(await run(["-p", "/usage", "--no-session-persistence", "--safe-mode"], env));
-  } catch {
-    return null;
-  }
-}
-async function runClaude(args, env) {
-  const command = [path7.join(os4.homedir(), ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"].find((file) => fs6.existsSync(file)) ?? "claude";
-  const running = (0, import_node_util2.promisify)(import_node_child_process2.execFile)(command, args, { env, cwd: os4.tmpdir(), timeout: 6e4 });
-  running.child.stdin?.end();
-  return (await running).stdout;
-}
-var COLOURS2 = { ok: "#22C55E", high: "#F59E0B", full: "#EF4444", old: "#6B7280" };
-function usageImage(usage, old = false) {
-  const percent = usage?.percent ?? 0;
-  const level = old || !usage ? "old" : percent >= 90 ? "full" : percent >= 70 ? "high" : "ok";
-  const footer = old ? "not updated" : !usage ? "no reading" : usage.resets ? `resets ${usage.resets}` : "";
-  const svg = `<svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg" data-level="${level}">
-<rect width="144" height="144" rx="16" fill="#1F2937"/>
-${svgText(32, 20, "Weekly", "#D1D5DB")}
-${svgText(82, 46, usage ? `${percent}%` : "--")}
-<rect x="16" y="96" width="112" height="12" rx="6" fill="#374151"/>
-<rect x="16" y="96" width="${112 * Math.min(percent, 100) / 100}" height="12" rx="6" fill="${COLOURS2[level]}"/>
-${svgText(130, 17, footer, "#D1D5DB")}
-</svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+_init3 = __decoratorStart(_a3);
+ProjectAction = __decorateElement(_init3, 0, "ProjectAction", _ProjectAction_decorators, ProjectAction);
+__runInitializers(_init3, 1, ProjectAction);
+function once(read) {
+  let result;
+  return () => result ??= read();
 }
 
 // src/actions/UsageAction.ts
-var REFRESH_MS = 10 * 60 * 1e3;
-var _UsageAction_decorators, _init3, _a3;
+var REFRESH_MS2 = 10 * 60 * 1e3;
+var _UsageAction_decorators, _init4, _a4;
 _UsageAction_decorators = [action({ UUID: "com.chfields.ghostty-claude.usage" })];
-var UsageAction = class extends (_a3 = SingletonAction) {
+var UsageAction = class extends (_a4 = SingletonAction) {
   constructor() {
     super(...arguments);
     this.buttons = /* @__PURE__ */ new Map();
@@ -6693,7 +7201,7 @@ var UsageAction = class extends (_a3 = SingletonAction) {
     const previous = this.buttons.get(button.id);
     clearInterval(previous?.timer);
     this.buttons.set(button.id, {
-      timer: setInterval(() => void this.refresh(button), REFRESH_MS),
+      timer: setInterval(() => void this.refresh(button), REFRESH_MS2),
       configDir: payload.settings.configDir,
       last: previous?.last ?? null,
       busy: false
@@ -6733,20 +7241,21 @@ var UsageAction = class extends (_a3 = SingletonAction) {
       if (this.buttons.get(button.id) !== state) return;
       if (!usage) streamDeck.logger.warn("Could not read plan usage; is Claude Code signed in?");
       state.last = usage ?? state.last;
-      await button.setImage(usageImage(state.last, !usage && state.last !== null));
+      await button.setImage(usageImage(state.last, !usage && state.last !== null, { title: "Claude", logo: claudeLogo() }));
     } finally {
       state.busy = false;
     }
   }
 };
-_init3 = __decoratorStart(_a3);
-UsageAction = __decorateElement(_init3, 0, "UsageAction", _UsageAction_decorators, UsageAction);
-__runInitializers(_init3, 1, UsageAction);
+_init4 = __decoratorStart(_a4);
+UsageAction = __decorateElement(_init4, 0, "UsageAction", _UsageAction_decorators, UsageAction);
+__runInitializers(_init4, 1, UsageAction);
 
 // src/plugin.ts
 streamDeck.logger.setLevel(LogLevel.DEBUG);
 streamDeck.actions.registerAction(new GhosttyWindowAction());
 streamDeck.actions.registerAction(new UsageAction());
+streamDeck.actions.registerAction(new OpenAiUsageAction());
 streamDeck.actions.registerAction(new ProjectAction());
 streamDeck.connect();
 /*! Bundled license information:

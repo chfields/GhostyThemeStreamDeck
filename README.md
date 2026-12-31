@@ -1,146 +1,128 @@
-# Ghostty Theme Stream Deck Plugin
+# Session Access
 
-Stream Deck plugin that shows what each Claude Code session is doing, in Ghostty windows and in the Claude desktop app, and switches to it when you press its button.
+A Stream Deck plugin that shows what your Claude, ChatGPT and Codex sessions are doing. Each session gets a button. The color tells you whether it needs you, has finished or is still working, and pressing it takes you there.
+
+It covers:
+
+- Claude Code sessions in the Claude desktop app
+- ChatGPT chats and Codex threads in the ChatGPT desktop app
+- Claude Code in [Ghostty](https://ghostty.org/) terminal windows, with [GhosttyThemePicker](https://github.com/chfields/GhosttyThemePicker)
+
+Use any of them on its own or all together. Session information is read from files on this Mac. The plugin never writes to the apps' files or handles your sign-ins.
 
 ## Requirements
 
 - macOS 11.0 or later
-- [GhosttyThemePicker](https://github.com/chfields/GhosttyThemePicker), running for Ghostty windows. Its hooks also spot questions in desktop sessions' replies, even while the app is closed.
-- The Claude desktop app, for desktop sessions
 - [Elgato Stream Deck](https://www.elgato.com/stream-deck) with Stream Deck software v6.0+
-- [Ghostty](https://ghostty.org/) terminal
-
-## How It Works
-
-Buttons show Ghostty windows and Claude desktop sessions in one list. Either source works without the other.
-
-- **Ghostty windows** come from the GhosttyThemePicker app over a local HTTP API (port 49876).
-- **Desktop sessions** are read from files Claude keeps on this Mac. The plugin never writes to them:
-  - `~/.claude/sessions`: running sessions, and whether each is busy, idle or waiting on a prompt
-  - `~/.claude-states`: whether Claude's last reply asked a question, written by GhosttyThemePicker's hooks
-  - `~/Library/Application Support/Claude/claude-code-sessions`: titles and archived sessions
-
-The files in the first and last folders are internal to Claude, so a Claude update could change them. If that happens, desktop buttons disappear and Ghostty buttons keep working.
-
-A desktop session has a button while it is running. If it stops while asking you something, it stays for up to 24 hours. Archived sessions are never shown.
-
-### Button Display
-
-Sessions are assigned to buttons in this order:
-
-1. **Asking** - Claude asked a question or needs permission
-2. **Waiting** - Claude has finished and is ready for input
-3. **Running** - Claude detected but state unknown
-4. **Working** - Claude is processing
-5. **Not running** - Ghostty window with no Claude process
-
-Within a state, the most recently finished comes first.
-
-Each button shows:
-- A colored state indicator icon
-- The project/workstream name, or the desktop session's title
-
-### Button Actions
-
-- **Press** - Focus the Ghostty window, or open the session in the Claude app
-
-### Usage button
-
-Add a "Claude Usage" button to see weekly plan usage for all models and the day it resets. It refreshes every 10 minutes, or when pressed, by running `claude -p /usage`, which uses no tokens. If it says "not updated" or "no reading", check that Claude Code is signed in: run `claude`, then `/login`.
-
-It reads the account in `~/.claude`. Select the key to choose another account, if you keep one in a `~/.claude-…` folder with `CLAUDE_CONFIG_DIR`.
-
-### Project button
-
-A "Claude Project" button shows a Claude Project (beta) by the sessions it has started on this Mac: the most urgent state, and how many there are. Press it to open the session that is asking you something, or the project if none is.
-
-- Threads that run only in the cloud are not counted. Claude has no documented way for a local program to read them.
-- Sessions are matched by folder, so two projects using the same folder are counted together.
-
-To add one, drag "Claude Project" onto a key. It picks a project that isn't on another button on the current page. Select the key to change the project or its name.
-
-A project is listed once you have approved a folder for it on this Mac, under the folder's name. For any other project, choose "Another project…" and paste its claude.ai address. The list comes from `~/Library/Application Support/Claude/remote-control-state.json`, which is internal to Claude, so an update could change it. Buttons already set up keep working.
+- At least one of the apps above
 
 ## Installation
 
-### Prerequisites
-
-1. Install and run GhosttyThemePicker app
-2. Ensure it has Screen Recording permission (System Settings > Privacy & Security > Screen Recording)
-
-### Install the Plugin
-
 ```bash
-# Clone the repository
-git clone https://github.com/chfields/GhostyThemeStreamDeck.git
-cd GhostyThemeStreamDeck
-
-# Install dependencies and build
+git clone https://github.com/chfields/streamdeck-session-access.git
+cd streamdeck-session-access
 npm install
 npm run build
-
-# Install to Stream Deck
 make install
 ```
 
-Then restart the Stream Deck application.
+Then restart Stream Deck. The buttons are under Session Access in the action list.
 
-### Development
+### Optional: GhosttyThemePicker
 
-```bash
-# Link plugin for development (auto-reload)
-make dev
+It adds two things:
 
-# Watch for changes
-npm run watch
+- **Ghostty windows.** Keep it running, with Screen Recording and Accessibility permission (System Settings > Privacy & Security).
+- **Questions in Claude's replies.** Install the hooks from its Hooks settings, and a Claude session also shows as asking when a reply ends with a question. This works even while GhosttyThemePicker is closed.
 
-# Run the tests
-npm test
-```
+## Buttons
 
-## Configuration
+### Session
 
-Add "Ghostty Window" buttons to your Stream Deck profile. The plugin will automatically assign windows to buttons based on their Claude state priority.
+Add as many as you like; 5 to 10 is typical. The plugin decides which session goes on which button, most urgent first:
 
-Typical setup: Add 4-8 buttons in a row to see all your Claude windows at a glance.
+| State | Color | Meaning |
+|---|---|---|
+| Asking | Red | It asked a question or needs permission |
+| Waiting | Amber | It has finished |
+| Running | Green | Claude is running, but its state isn't known |
+| Working | Blue | It is working |
+| Not running | Gray | A Ghostty window without Claude |
 
-## Troubleshooting
+Within a state, the most recently finished comes first. Press a button to focus the Ghostty window, or open the session in the Claude or ChatGPT app.
 
-### Buttons are blank or never change
+How long a session keeps its button:
 
-- Stream Deck disables a plugin that keeps crashing. Run `npm run build`, then quit and reopen Stream Deck.
-- `npm run build` bundles everything into `bin/plugin.js`, so the plugin folder needs no `node_modules`.
+- **Claude desktop sessions:** while running. One that stops while asking you something stays for up to 24 hours. Archived sessions are never shown.
+- **ChatGPT chats and Codex threads:** while working or asking, and for an hour after finishing. They carry the OpenAI logo, and threads are also labeled "Codex".
 
-### Desktop sessions don't show as asking after Claude's reply ends with a question
+### Project
 
-- Install the hooks from GhosttyThemePicker's Hooks settings.
+Shows a Claude Project (beta) or a ChatGPT project as a folder, with the most urgent state among its sessions and how many there are. Press it to open the session that is asking you something. If none is, it opens the Claude Project, or the ChatGPT project's latest chat.
 
-### Buttons show "Not Running" for all windows
+A new button picks a project that isn't on another button on the page. Select the key to change the project or its name. For one that isn't listed, choose "Another project…" and paste its claude.ai or chatgpt.com address.
 
-- Ensure GhosttyThemePicker app is running
-- Check that the port file exists: `cat ~/.ghostty-api-port`
-- Test the API: `curl http://localhost:49876/api/windows`
+- **Claude Projects** are listed once you have approved a folder for them on this Mac, under the folder's name. Sessions are matched by folder, so two projects using the same folder are counted together.
+- **ChatGPT projects** include the Codex threads of a project on this Mac that is linked to them.
 
-### Window focus doesn't work
+### Claude Usage
 
-- Grant Accessibility permission to GhosttyThemePicker (System Settings > Privacy & Security > Accessibility)
+Shows weekly plan usage for all models and the day it resets. It refreshes every 10 minutes, or when pressed, by running `claude -p /usage`, which uses no tokens. It needs [Claude Code](https://code.claude.com/docs) installed.
 
-### States not updating
+It reads the account in `~/.claude`. Select the key to choose another account, if you keep one in a `~/.claude-…` folder with `CLAUDE_CONFIG_DIR`.
 
-- Grant Screen Recording permission to GhosttyThemePicker
-- Window titles are needed to detect Claude's waiting/working states
+### OpenAI Usage
+
+Shows the weekly Codex limit of your ChatGPT plan and the day it resets. It refreshes the same way, by asking the Codex program inside the ChatGPT app. It doesn't cover message limits for ordinary ChatGPT chats.
+
+On plans that also have a 5-hour limit, both usage buttons show it above the weekly one, with the reset time of whichever is fuller.
 
 ## Not covered
 
-Cloud sessions, including a project's cloud threads. They run on claude.ai, and the plugin only reads sessions on this Mac.
+- **Sessions that run in the cloud**, including a Claude Project's cloud threads. Claude has no documented way for a local program to read them.
+- **ChatGPT chats on another device** may not show until they finish.
+- **A new ChatGPT chat** shows as "New chat", and isn't counted in its project, until its first answer finishes. The app doesn't record its title or project before then.
+- **Some Codex approval prompts.** A thread shows as asking when it uses its permission or question tool. Other prompts may show as working.
 
-## API Reference
+## Where the information comes from
 
-The plugin communicates with GhosttyThemePicker's API:
+These files are internal to the apps, so an update could change them. If that happens, the buttons that depend on them stop updating or disappear, and the others keep working.
 
-- `GET /api/health` - Check if app is running
-- `GET /api/windows` - List all Ghostty windows with Claude state
-- `POST /api/windows/:id/focus` - Focus a specific window
+| File | Used for |
+|---|---|
+| `~/.claude/sessions` | Running Claude sessions, and whether each is busy, idle or waiting on a prompt |
+| `~/.claude-states` | Whether Claude's last reply asked a question, written by GhosttyThemePicker's hooks |
+| `~/Library/Application Support/Claude/claude-code-sessions` | Session titles, and which are archived |
+| `~/Library/Application Support/Claude/remote-control-state.json` | The list of Claude Projects |
+| `~/.codex/sqlite/codex.db` | ChatGPT and Codex titles, update times, projects, and threads in progress |
+| `~/.codex/.codex-global-state.sqlite` | When each ChatGPT chat started its latest answer, and the list of projects |
+| `~/.codex/state_5.sqlite` and the logs it points to | Whether a busy Codex thread has an open request |
+
+Logos are read from the installed Claude and ChatGPT apps, not included in this plugin.
+
+Ghostty windows come from GhosttyThemePicker's local API on port 49876: `GET /api/windows` lists them, and `POST /api/windows/:id/focus` focuses one.
+
+## Troubleshooting
+
+**Buttons are blank or never change.** Stream Deck disables a plugin that keeps crashing. Run `npm run build`, then quit and reopen Stream Deck.
+
+**A usage button says "not updated" or "no reading".** For Claude, run `claude`, then `/login`. For OpenAI, check that you are signed in to the ChatGPT app. Then press the button.
+
+**Ghostty windows are missing or all show "Not Running".** Check that GhosttyThemePicker is running and has Screen Recording permission, which it needs to read window titles. To test it, run `curl http://localhost:49876/api/windows`.
+
+**Pressing a Ghostty button does nothing.** Give GhosttyThemePicker Accessibility permission.
+
+## Development
+
+```bash
+make dev        # link the plugin into Stream Deck
+npm run watch   # rebuild on changes
+npm test        # run the tests
+```
+
+`npm run build` bundles everything into `bin/plugin.js`, so the plugin folder needs no `node_modules`.
+
+The plugin's ID is still `com.chfields.ghostty-claude`, from its first name. Changing it would disconnect everyone's existing buttons.
 
 ## License
 

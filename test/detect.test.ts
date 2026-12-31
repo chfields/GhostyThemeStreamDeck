@@ -57,6 +57,12 @@ test('a new button gets the first project that is not already on a button', () =
   assert.equal(pickUnused([], []), undefined);
 });
 
+test('a new button can get a ChatGPT project, even beside one that is not set up', () => {
+  const C = { url: `https://chatgpt.com/g/g-p-${'c'.repeat(32)}/project`, folder: '', name: 'Trips' };
+  assert.deepEqual(pickUnused([A, C], [{ url: A.url }, {}]), C);
+  assert.equal(pickUnused([A, C], [{ url: A.url }, { url: C.url }]), undefined);
+});
+
 test('lists the default account and any other account folders', async (t) => {
   const h = makeHome(t);
   h.write('.claude/settings.json', {});

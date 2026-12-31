@@ -2,16 +2,21 @@ import * as path from 'node:path';
 
 export type ClaudeState = 'asking' | 'waiting' | 'working' | 'running' | 'notRunning';
 
+/** Which part of the ChatGPT app a chat belongs to */
+export type OpenAiKind = 'chatgpt' | 'codex';
+
 /** One session or window, as shown on a button */
 export interface DeckItem {
   id: string;
-  source: 'ghostty' | 'desktop';
+  source: 'ghostty' | 'desktop' | 'openai';
   title: string;
   displayName: string;
   claudeState: ClaudeState;
   workstreamName: string | null;
   /** Folder of the Claude Project that started this session, if one did */
   projectFolder?: string;
+  /** Set for a ChatGPT chat or Codex thread */
+  openai?: OpenAiKind;
 }
 
 /** A running Claude Code process (~/.claude/sessions) */
