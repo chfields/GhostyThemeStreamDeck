@@ -8,7 +8,8 @@ import streamDeck, {
   Action,
 } from '@elgato/streamdeck';
 import { WindowStateManager } from '../services/WindowStateManager';
-import { GhosttyWindow, WorkstreamInfo } from '../services/ThemePickerClient';
+import { WorkstreamInfo } from '../services/ThemePickerClient';
+import { DeckItem } from '../services/desktopSessions';
 
 // Map of action ID to assigned window index
 const buttonAssignments = new Map<string, number>();
@@ -370,7 +371,7 @@ export class GhosttyWindowAction extends SingletonAction {
   /**
    * Update all buttons with current window state
    */
-  private async updateAllButtons(windows: GhosttyWindow[]): Promise<void> {
+  private async updateAllButtons(windows: DeckItem[]): Promise<void> {
     // Don't stomp workstream mode display
     if (workstreamModeActive) {
       // Only update window buttons (those not in workstream assignments)
@@ -399,7 +400,7 @@ export class GhosttyWindowAction extends SingletonAction {
   private async updateButton(
     actionInstance: Action,
     buttonIndex: number,
-    windows: GhosttyWindow[]
+    windows: DeckItem[]
   ): Promise<void> {
     const actionId = actionInstance.id;
 

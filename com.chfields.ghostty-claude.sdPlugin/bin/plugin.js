@@ -4825,8 +4825,8 @@ var DeviceClient = class {
   }
 };
 var __isDebugMode = void 0;
-function get(path3, source) {
-  const props = path3.split(".");
+function get(path5, source) {
+  const props = path5.split(".");
   return props.reduce((obj, prop) => obj && obj[prop], source);
 }
 function isDebugMode() {
@@ -5186,11 +5186,11 @@ function getManifest() {
   return manifest ??= readManifest();
 }
 function readManifest() {
-  const path3 = (0, import_node_path.join)(process.cwd(), "manifest.json");
-  if (!(0, import_node_fs.existsSync)(path3)) {
+  const path5 = (0, import_node_path.join)(process.cwd(), "manifest.json");
+  if (!(0, import_node_fs.existsSync)(path5)) {
     throw new Error("Failed to read manifest.json as the file does not exist.");
   }
-  return JSON.parse((0, import_node_fs.readFileSync)(path3, {
+  return JSON.parse((0, import_node_fs.readFileSync)(path5, {
     encoding: "utf-8",
     flag: "r"
   }).toString());
@@ -5602,7 +5602,7 @@ var ThemePickerClient = class {
   /**
    * Make an HTTP request to the API
    */
-  request(method, path3) {
+  request(method, path5) {
     return new Promise(async (resolve, reject) => {
       const port = await this.getPort();
       if (!port) {
@@ -5612,7 +5612,7 @@ var ThemePickerClient = class {
       const options = {
         hostname: "localhost",
         port,
-        path: path3,
+        path: path5,
         method,
         headers: {
           "Content-Type": "application/json"
@@ -5669,7 +5669,7 @@ var ThemePickerClient = class {
    */
   async getWindows() {
     const response = await this.request("GET", "/api/windows");
-    return response.windows;
+    return response.windows.map((window) => ({ ...window, source: "ghostty" }));
   }
   /**
    * Focus a specific window
@@ -5704,6 +5704,190 @@ var ThemePickerClient = class {
   }
 };
 
+// src/services/DesktopSessionClient.ts
+var fs3 = __toESM(require("node:fs/promises"));
+var os2 = __toESM(require("node:os"));
+var path4 = __toESM(require("node:path"));
+
+// src/services/desktopSessions.ts
+var path3 = __toESM(require("node:path"));
+var STOPPED_ASKING_MS = 24 * 60 * 60 * 1e3;
+function resolveState(status, hook) {
+  const asking = hook?.state === "asking";
+  if (status === "idle") {
+    return asking ? "asking" : "waiting";
+  }
+  if (status === "busy") {
+    return asking && !wroteSince(hook) ? "asking" : "working";
+  }
+  return "running";
+}
+function wroteSince(hook) {
+  return (hook.transcriptMtimeMs ?? 0) >= hook.timestampMs + 1e3;
+}
+function buildDesktopItems(live, hooks, records, nowMs) {
+  const hookBySession = newestBy(hooks, (h) => h.sessionId, (h) => h.timestampMs);
+  const recordById = new Map(records.map((r) => [r.sessionId, r]));
+  const liveDesktop = newestBy(
+    live.filter((s) => s.entrypoint === "claude-desktop" && s.hostSessionId),
+    (s) => s.hostSessionId,
+    (s) => s.startedAt
+  );
+  const items = [];
+  for (const [id, session] of liveDesktop) {
+    const record = recordById.get(id);
+    if (!record?.isArchived) {
+      items.push(toItem(
+        id,
+        record?.title || session.name || path3.basename(session.cwd),
+        resolveState(session.status, hookBySession.get(session.sessionId))
+      ));
+    }
+  }
+  const runningAnywhere = new Set(live.map((s) => s.sessionId));
+  for (const record of records) {
+    const hook = record.cliSessionId ? hookBySession.get(record.cliSessionId) : void 0;
+    if (hook?.state === "asking" && nowMs - hook.timestampMs < STOPPED_ASKING_MS && !record.isArchived && !liveDesktop.has(record.sessionId) && !runningAnywhere.has(hook.sessionId)) {
+      items.push(toItem(record.sessionId, record.title || path3.basename(record.cwd), "asking"));
+    }
+  }
+  return items;
+}
+function toItem(id, title, claudeState) {
+  return { id, source: "desktop", title, displayName: title, claudeState, workstreamName: null };
+}
+function newestBy(list, key, time) {
+  const newest = /* @__PURE__ */ new Map();
+  for (const item of list) {
+    const current = newest.get(key(item));
+    if (!current || time(item) > time(current)) {
+      newest.set(key(item), item);
+    }
+  }
+  return newest;
+}
+
+// src/services/DesktopSessionClient.ts
+var DesktopSessionClient = class {
+  constructor(homeDir = os2.homedir(), isAlive = pidIsAlive) {
+    this.isAlive = isAlive;
+    // There are over 100 records and they rarely change, so parse each only when it does
+    this.recordCache = /* @__PURE__ */ new Map();
+    this.sessionsDir = path4.join(homeDir, ".claude", "sessions");
+    this.statesDir = path4.join(homeDir, ".claude-states");
+    this.recordsDir = path4.join(homeDir, "Library", "Application Support", "Claude", "claude-code-sessions");
+  }
+  async getSessions(nowMs = Date.now()) {
+    const [live, hooks, records] = await Promise.all([this.readLive(), this.readHooks(), this.readRecords()]);
+    return buildDesktopItems(live, hooks, records, nowMs);
+  }
+  async readLive() {
+    const files = await readJsonFiles(await listJson(this.sessionsDir));
+    return files.flatMap((json) => {
+      const pid = json.pid;
+      const sessionId = text(json.sessionId);
+      if (typeof pid !== "number" || !sessionId || !this.isAlive(pid)) return [];
+      return [{
+        pid,
+        sessionId,
+        hostSessionId: text(json.hostSessionId),
+        entrypoint: text(json.entrypoint) ?? "",
+        cwd: text(json.cwd) ?? "",
+        name: text(json.name),
+        status: text(json.status),
+        startedAt: typeof json.startedAt === "number" ? json.startedAt : 0
+      }];
+    });
+  }
+  async readHooks() {
+    const files = await readJsonFiles(await listJson(this.statesDir));
+    const hooks = await Promise.all(files.map(async (json) => {
+      const state = text(json.state);
+      const sessionId = text(json.session_id);
+      if (!state || !sessionId || typeof json.timestamp !== "number") return null;
+      const transcript = text(json.transcript_path);
+      return {
+        state,
+        sessionId,
+        timestampMs: json.timestamp * 1e3,
+        transcriptMtimeMs: transcript ? await modifiedAt(transcript) : void 0
+      };
+    }));
+    return hooks.filter((h) => h !== null);
+  }
+  async readRecords() {
+    const files = (await listJson(this.recordsDir, true)).filter((f) => path4.basename(f).startsWith("local_"));
+    const next = /* @__PURE__ */ new Map();
+    await Promise.all(files.map(async (file) => {
+      const mtimeMs = await modifiedAt(file);
+      if (mtimeMs === void 0) return;
+      const cached = this.recordCache.get(file);
+      next.set(file, cached?.mtimeMs === mtimeMs ? cached : { mtimeMs, record: toRecord(await readJson(file)) });
+    }));
+    this.recordCache = next;
+    return [...next.values()].flatMap((entry) => entry.record ?? []);
+  }
+};
+function toRecord(json) {
+  const sessionId = text(json?.sessionId);
+  if (!json || !sessionId) return null;
+  return {
+    sessionId,
+    cliSessionId: text(json.cliSessionId),
+    title: text(json.title),
+    cwd: text(json.cwd) ?? "",
+    isArchived: json.isArchived === true
+  };
+}
+function text(value) {
+  return typeof value === "string" && value !== "" ? value : void 0;
+}
+async function listJson(dir, recursive = false) {
+  try {
+    const names = await fs3.readdir(dir, { recursive });
+    return names.filter((name) => name.endsWith(".json")).map((name) => path4.join(dir, name));
+  } catch {
+    return [];
+  }
+}
+async function readJsonFiles(files) {
+  return (await Promise.all(files.map(readJson))).filter((json) => json !== null);
+}
+async function readJson(file) {
+  try {
+    const json = JSON.parse(await fs3.readFile(file, "utf-8"));
+    return typeof json === "object" && json !== null ? json : null;
+  } catch {
+    return null;
+  }
+}
+async function modifiedAt(file) {
+  try {
+    return (await fs3.stat(file)).mtimeMs;
+  } catch {
+    return void 0;
+  }
+}
+function pidIsAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === "EPERM";
+  }
+}
+
+// src/services/openDesktopSession.ts
+var import_node_child_process = require("node:child_process");
+var import_node_util = require("node:util");
+var DESKTOP_ID = /^local_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+async function openDesktopSession(id, open = (url) => (0, import_node_util.promisify)(import_node_child_process.execFile)("/usr/bin/open", [url])) {
+  if (!DESKTOP_ID.test(id)) {
+    throw new Error(`Not a desktop session id: ${id}`);
+  }
+  await open(`claude://code/continue?session=${id}`);
+}
+
 // src/services/WindowStateManager.ts
 var STATE_PRIORITY = {
   asking: 5,
@@ -5718,18 +5902,20 @@ var STATE_PRIORITY = {
   // No Claude process - lowest priority
 };
 var WindowStateManager = class {
-  constructor() {
+  constructor(client = new ThemePickerClient(), desktop = new DesktopSessionClient(), openDesktop = openDesktopSession) {
+    this.client = client;
+    this.desktop = desktop;
+    this.openDesktop = openDesktop;
     this.pollInterval = null;
     this.lastWindowsJson = "";
     this.listeners = /* @__PURE__ */ new Set();
     this.currentWindows = [];
-    this.isPolling = false;
+    this.pollInFlight = false;
     // Track when windows transition from "working" to another state
     // Key: window ID, Value: timestamp (ms) when it left "working" state
     this.finishedWorkingAt = /* @__PURE__ */ new Map();
     // Track previous state for each window to detect transitions
     this.previousStates = /* @__PURE__ */ new Map();
-    this.client = new ThemePickerClient();
   }
   /**
    * Start polling for window state changes
@@ -5738,7 +5924,6 @@ var WindowStateManager = class {
     if (this.pollInterval) {
       return;
     }
-    this.isPolling = true;
     this.poll();
     this.pollInterval = setInterval(() => {
       this.poll();
@@ -5752,7 +5937,6 @@ var WindowStateManager = class {
       clearInterval(this.pollInterval);
       this.pollInterval = null;
     }
-    this.isPolling = false;
   }
   /**
    * Add a listener for state changes
@@ -5779,9 +5963,12 @@ var WindowStateManager = class {
     return this.currentWindows.find((w) => w.id === windowId);
   }
   /**
-   * Focus a window
+   * Focus a Ghostty window, or open a desktop session in the Claude app
    */
   async focusWindow(windowId) {
+    if (this.getWindow(windowId)?.source === "desktop") {
+      return this.openDesktop(windowId);
+    }
     await this.client.focusWindow(windowId);
   }
   /**
@@ -5856,47 +6043,37 @@ var WindowStateManager = class {
     }
   }
   /**
-   * Poll the API for window updates
+   * Read both sources and notify listeners if anything shown has changed.
+   * A source that fails (e.g. GhosttyThemePicker is closed) counts as empty, leaving the other.
    */
   async poll() {
+    if (this.pollInFlight) {
+      return;
+    }
+    this.pollInFlight = true;
     try {
-      const windows = await this.client.getWindows();
-      this.trackStateTransitions(windows);
-      const sortedWindows = this.sortWindowsByPriority(windows);
-      const fingerprint = sortedWindows.map(
-        (w) => `${w.id}|${w.claudeState}|${w.displayName || ""}|${w.title || ""}|${w.workstreamName || ""}`
-      ).join("\n");
-      const hasChanges = fingerprint !== this.lastWindowsJson;
-      if (hasChanges) {
-        this.lastWindowsJson = fingerprint;
-        this.currentWindows = sortedWindows;
-        const change = {
-          windows: sortedWindows,
-          hasChanges: true
-        };
-        for (const listener of this.listeners) {
-          try {
-            listener(change);
-          } catch (err) {
-            console.error("Error in state change listener:", err);
-          }
-        }
-      }
-    } catch (err) {
-      if (this.currentWindows.length > 0) {
-        this.currentWindows = [];
-        this.lastWindowsJson = "";
-        const change = {
-          windows: [],
-          hasChanges: true
-        };
-        for (const listener of this.listeners) {
-          try {
-            listener(change);
-          } catch (listenerErr) {
-            console.error("Error in state change listener:", listenerErr);
-          }
-        }
+      const results = await Promise.allSettled([this.client.getWindows(), this.desktop.getSessions()]);
+      this.update(results.flatMap((result) => result.status === "fulfilled" ? result.value : []));
+    } finally {
+      this.pollInFlight = false;
+    }
+  }
+  update(windows) {
+    this.trackStateTransitions(windows);
+    const sortedWindows = this.sortWindowsByPriority(windows);
+    const fingerprint = sortedWindows.map(
+      (w) => `${w.id}|${w.claudeState}|${w.displayName || ""}|${w.title || ""}|${w.workstreamName || ""}`
+    ).join("\n");
+    if (fingerprint === this.lastWindowsJson) {
+      return;
+    }
+    this.lastWindowsJson = fingerprint;
+    this.currentWindows = sortedWindows;
+    for (const listener of this.listeners) {
+      try {
+        listener({ windows: sortedWindows, hasChanges: true });
+      } catch (err) {
+        console.error("Error in state change listener:", err);
       }
     }
   }
