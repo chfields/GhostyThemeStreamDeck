@@ -48,7 +48,7 @@ Each button shows:
 
 Add a "Claude Usage" button to see weekly plan usage for all models and the day it resets. It refreshes every 10 minutes, or when pressed, by running `claude -p /usage`, which uses no tokens. If it says "not updated" or "no reading", check that Claude Code is signed in: run `claude`, then `/login`.
 
-It reads the account in `~/.claude`. For an account in another folder, set `configDir` in the button's settings.
+It reads the account in `~/.claude`. There is no settings screen for this yet: to use an account in another folder, quit Stream Deck and set `configDir` in the button's `Settings` in its profile file.
 
 ## Installation
 
@@ -118,6 +118,10 @@ Typical setup: Add 4-8 buttons in a row to see all your Claude windows at a glan
 
 - Grant Screen Recording permission to GhosttyThemePicker
 - Window titles are needed to detect Claude's waiting/working states
+
+## Not covered
+
+Claude Projects (beta) and other cloud sessions have no button. They run on claude.ai, and the plugin only reads sessions on this Mac.
 
 ## API Reference
 

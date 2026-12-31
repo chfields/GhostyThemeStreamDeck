@@ -1,6 +1,6 @@
 # Claude desktop sessions on the Stream Deck
 
-Status: draft, waiting for approval
+Status: approved and built, 31 December 2026
 
 ## What and why
 
@@ -8,8 +8,8 @@ Claude Code sessions in the Claude desktop app should behave on the Stream Deck
 the way Ghostty sessions do: a button each, showing the same states, and a press
 opens the session. Today the plugin shows Ghostty windows only.
 
-"Projects" is read as the folders sessions work in, not the Projects feature in
-Claude. (Assumption, stated in conversation and not corrected.)
+"Projects" was first read as the folders sessions work in. The user meant Claude
+Projects (beta), which run in the cloud. They are not covered here.
 
 ## Approaches
 
@@ -74,8 +74,8 @@ session gets a new process each time the app restarts it.
   its last log entry is from 12 October 2026, and its dependencies are missing.
   Get the current version running first, and bundle its dependencies into the
   build so this cannot recur.
-- **The link to open a session is untested.** Found in the app's code. Try it
-  before building on it; if it fails, stop and agree a fallback.
+- The link to open a session was found in the app's code, then tested with a
+  running and a stopped session, and by pressing buttons on the deck.
 - These files and the link are internal to Claude, so an update can change them.
   Unreadable data hides desktop buttons rather than breaking Ghostty ones.
 
