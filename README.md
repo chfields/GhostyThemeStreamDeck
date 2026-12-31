@@ -19,8 +19,8 @@ Use any of them on its own or all together. Everything is read from this Mac, an
 ## Installation
 
 ```bash
-git clone https://github.com/chfields/GhostyThemeStreamDeck.git
-cd GhostyThemeStreamDeck
+git clone https://github.com/chfields/streamdeck-session-access.git
+cd streamdeck-session-access
 npm install
 npm run build
 make install
