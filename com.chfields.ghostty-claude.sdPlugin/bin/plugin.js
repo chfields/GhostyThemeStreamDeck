@@ -6244,6 +6244,7 @@ async function stamp(file) {
 // src/services/openaiSessions.ts
 var HOUR = 60 * 60 * 1e3;
 var RECENT_MS = HOUR;
+var UNLISTED_MS = 10 * 60 * 1e3;
 var ENTRY_LIFE_MS = 4 * HOUR;
 var LONGEST_TURN_MS = 24 * HOUR;
 function buildOpenAiItems({ records, activeThreads, startedChats }, asking, appRunning, nowMs) {
@@ -6259,8 +6260,10 @@ function buildOpenAiItems({ records, activeThreads, startedChats }, asking, appR
   if (appRunning) {
     for (const { id, expiresMs } of startedChats) {
       const startedMs = expiresMs - ENTRY_LIFE_MS;
-      const finished = (recordById.get(id)?.updatedMs ?? 0) >= startedMs;
-      if (!finished && nowMs - startedMs < RECENT_MS && startedMs < nowMs + 6e4) add(id, "chatgpt", "working");
+      const record = recordById.get(id);
+      const finished = (record?.updatedMs ?? 0) >= startedMs;
+      const longestMs = record ? RECENT_MS : UNLISTED_MS;
+      if (!finished && nowMs - startedMs < longestMs && startedMs < nowMs + 6e4) add(id, "chatgpt", "working");
     }
     for (const { id, sinceMs } of activeThreads) {
       if (nowMs - sinceMs < LONGEST_TURN_MS) add(id, "codex", asking.has(id) ? "asking" : "working");

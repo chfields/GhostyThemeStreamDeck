@@ -20,6 +20,11 @@ export interface OpenAiRecord {
 const HOUR = 60 * 60 * 1000;
 /** How long a finished chat stays on the deck, and the longest an answer is believed to take */
 const RECENT_MS = HOUR;
+/**
+ * The longest a chat the app hasn't listed yet is believed to be on its first answer. One that is
+ * archived before then is never listed, and nothing on this Mac says so.
+ */
+const UNLISTED_MS = 10 * 60 * 1000;
 /** The app's entry for a started answer expires this long after the start, which gives the start time */
 const ENTRY_LIFE_MS = 4 * HOUR;
 /** Guards against an entry left behind by a crash */
@@ -42,9 +47,11 @@ export function buildOpenAiItems(
   if (appRunning) {
     for (const { id, expiresMs } of startedChats) {
       const startedMs = expiresMs - ENTRY_LIFE_MS;
-      const finished = (recordById.get(id)?.updatedMs ?? 0) >= startedMs;
+      const record = recordById.get(id);
+      const finished = (record?.updatedMs ?? 0) >= startedMs;
+      const longestMs = record ? RECENT_MS : UNLISTED_MS;
       // A start in the future means the app changed how long entries last, so it can't be trusted
-      if (!finished && nowMs - startedMs < RECENT_MS && startedMs < nowMs + 60_000) add(id, 'chatgpt', 'working');
+      if (!finished && nowMs - startedMs < longestMs && startedMs < nowMs + 60_000) add(id, 'chatgpt', 'working');
     }
     for (const { id, sinceMs } of activeThreads) {
       if (nowMs - sinceMs < LONGEST_TURN_MS) add(id, 'codex', asking.has(id) ? 'asking' : 'working');

@@ -118,7 +118,7 @@ On plans that also have a 5-hour limit, both usage buttons show it above the wee
 
 - **Sessions that run in the cloud.** Claude has no documented way for a local program to read them. The exception is a Claude Project's cloud thread that runs commands on this Mac: its project button shows it as working, but can't tell when it is asking something or has finished.
 - **ChatGPT chats on another device** may not show until they finish.
-- **A new ChatGPT chat** shows as "New chat", and isn't counted in its project, until its first answer finishes. The app doesn't record its title or project before then.
+- **A new ChatGPT chat** shows as "New chat", and isn't counted in its project, until its first answer finishes. The app doesn't record its title or project before then. If that takes more than 10 minutes, the chat leaves the deck until it finishes, because one archived early looks the same.
 - **Some Codex approval prompts.** A thread shows as asking when it uses its permission or question tool. Other prompts may show as working.
 
 ## Where the information comes from
