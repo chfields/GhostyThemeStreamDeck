@@ -46,3 +46,9 @@ test('every state image can take a label', () => {
     assert.match(decodeURIComponent(image), />Name<\/text>\s*<\/svg>\s*$/, name);
   }
 });
+
+test('a number at the end is kept when the name is shortened', () => {
+  assert.deepEqual(splitTitle('GardenApp 2'), ['GardenApp 2']);
+  assert.deepEqual(splitTitle('streamdeck-session-access 2'), ['streamdeck-', 'session-… 2']);
+  assert.deepEqual(splitTitle('streamdeck-session-access 12'), ['streamdeck-', 'session… 12']);
+});

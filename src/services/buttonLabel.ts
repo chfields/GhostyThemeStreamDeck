@@ -18,7 +18,10 @@ export function splitTitle(title: string): string[] {
   return [letters.slice(0, end), letters.slice(end)].map(line => {
     const text = line.join('').trim();
     const trimmed = [...text];
-    return trimmed.length > MAX_LINE ? `${trimmed.slice(0, MAX_LINE - 1).join('')}…` : text;
+    if (trimmed.length <= MAX_LINE) return text;
+    // A number at the end may be all that tells two sessions apart
+    const number = text.match(/ \d{1,2}$/)?.[0] ?? '';
+    return `${trimmed.slice(0, MAX_LINE - 1 - number.length).join('')}…${number}`;
   });
 }
 

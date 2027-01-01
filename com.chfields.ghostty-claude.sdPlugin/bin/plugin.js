@@ -5968,7 +5968,21 @@ function buildDesktopItems(live, hooks, records, nowMs) {
       items.push(toItem(record.sessionId, record.title || path3.basename(record.cwd), "asking", record.projectFolder));
     }
   }
-  return items;
+  return numberFolderNames(items, recordById);
+}
+function numberFolderNames(items, recordById) {
+  const createdAt = (item) => recordById.get(item.id)?.createdAt ?? 0;
+  const counts = /* @__PURE__ */ new Map();
+  const names = /* @__PURE__ */ new Map();
+  for (const { id, title } of items.filter((item) => recordById.get(item.id)?.namedByFolder).sort((a, b) => createdAt(a) - createdAt(b) || a.id.localeCompare(b.id))) {
+    const count = (counts.get(title) ?? 0) + 1;
+    counts.set(title, count);
+    if (count > 1) names.set(id, `${title} ${count}`);
+  }
+  return items.map((item) => {
+    const name = names.get(item.id);
+    return name ? { ...item, title: name, displayName: name } : item;
+  });
 }
 function toItem(id, title, claudeState, projectFolder) {
   return {
@@ -6082,13 +6096,16 @@ function toRecord(json) {
   const spawn2 = json.remoteControlSpawn;
   const projectFolder = spawn2?.projectThreadChild === true ? text(spawn2.folder) : void 0;
   const title = text(json.title);
+  const namedByFolder = projectFolder !== void 0 && title === PROJECT_PLACEHOLDER;
   return {
     sessionId,
     cliSessionId: text(json.cliSessionId),
-    title: projectFolder && title === PROJECT_PLACEHOLDER ? workFolder(json, projectFolder) : title,
+    title: namedByFolder ? workFolder(json, projectFolder) : title,
     cwd: text(json.cwd) ?? "",
     isArchived: json.isArchived === true,
-    projectFolder
+    projectFolder,
+    namedByFolder,
+    createdAt: typeof json.createdAt === "number" ? json.createdAt : void 0
   };
 }
 function workFolder(json, projectFolder) {
@@ -6584,7 +6601,9 @@ function splitTitle(title) {
   return [letters.slice(0, end), letters.slice(end)].map((line) => {
     const text2 = line.join("").trim();
     const trimmed = [...text2];
-    return trimmed.length > MAX_LINE ? `${trimmed.slice(0, MAX_LINE - 1).join("")}\u2026` : text2;
+    if (trimmed.length <= MAX_LINE) return text2;
+    const number = text2.match(/ \d{1,2}$/)?.[0] ?? "";
+    return `${trimmed.slice(0, MAX_LINE - 1 - number.length).join("")}\u2026${number}`;
   });
 }
 function labelImage(svg, title, extra = "") {

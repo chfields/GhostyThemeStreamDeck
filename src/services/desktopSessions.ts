@@ -52,6 +52,9 @@ export interface DesktopRecord {
   isArchived: boolean;
   /** Set when a Claude Project started this session on this Mac */
   projectFolder?: string;
+  /** The title is only the name of the folder it works in */
+  namedByFolder?: boolean;
+  createdAt?: number;
 }
 
 /** How long a session that stopped on a question stays on the deck */
@@ -108,7 +111,25 @@ export function buildDesktopItems(
       items.push(toItem(record.sessionId, record.title || path.basename(record.cwd), 'asking', record.projectFolder));
     }
   }
-  return items;
+  return numberFolderNames(items, recordById);
+}
+
+/** Tell apart sessions named after the same folder. The oldest keeps the plain name. */
+function numberFolderNames(items: DeckItem[], recordById: Map<string, DesktopRecord>): DeckItem[] {
+  const createdAt = (item: DeckItem) => recordById.get(item.id)?.createdAt ?? 0;
+  const counts = new Map<string, number>();
+  const names = new Map<string, string>();
+  for (const { id, title } of items
+    .filter(item => recordById.get(item.id)?.namedByFolder)
+    .sort((a, b) => createdAt(a) - createdAt(b) || a.id.localeCompare(b.id))) {
+    const count = (counts.get(title) ?? 0) + 1;
+    counts.set(title, count);
+    if (count > 1) names.set(id, `${title} ${count}`);
+  }
+  return items.map(item => {
+    const name = names.get(item.id);
+    return name ? { ...item, title: name, displayName: name } : item;
+  });
 }
 
 function toItem(id: string, title: string, claudeState: ClaudeState, projectFolder?: string): DeckItem {

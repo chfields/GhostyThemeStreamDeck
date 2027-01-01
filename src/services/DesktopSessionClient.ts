@@ -112,13 +112,16 @@ function toRecord(json: Json | null): DesktopRecord | null {
   const spawn = json.remoteControlSpawn as Json | null | undefined;
   const projectFolder = spawn?.projectThreadChild === true ? text(spawn.folder) : undefined;
   const title = text(json.title);
+  const namedByFolder = projectFolder !== undefined && title === PROJECT_PLACEHOLDER;
   return {
     sessionId,
     cliSessionId: text(json.cliSessionId),
-    title: projectFolder && title === PROJECT_PLACEHOLDER ? workFolder(json, projectFolder) : title,
+    title: namedByFolder ? workFolder(json, projectFolder) : title,
     cwd: text(json.cwd) ?? '',
     isArchived: json.isArchived === true,
     projectFolder,
+    namedByFolder,
+    createdAt: typeof json.createdAt === 'number' ? json.createdAt : undefined,
   };
 }
 

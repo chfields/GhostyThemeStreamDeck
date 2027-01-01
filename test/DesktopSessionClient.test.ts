@@ -141,3 +141,22 @@ test('a session a project\'s thread opened carries that thread\'s id, from the s
   record(false);
   assert.equal(await threadId(new DesktopSessionClient(h.home, alive)), undefined);
 });
+
+test('sessions named after the same folder are numbered, oldest first; names from the app are left alone', async (t) => {
+  const h = makeHome(t);
+  const add = (n: number, createdAt: number, title = 'Local session (from a project)', folder = '/x/game') => {
+    h.write(`.claude/sessions/${n}.json`, {
+      pid: n, sessionId: `cli-${n}`, hostSessionId: `local_${n}`, entrypoint: 'claude-desktop', cwd: '/x', status: 'idle', startedAt: n,
+    });
+    h.write(`${RECORDS}/local_${n}.json`, {
+      sessionId: `local_${n}`, cliSessionId: `cli-${n}`, title, cwd: '/x', isArchived: false, createdAt, shellFolders: [folder],
+      remoteControlSpawn: { folder: '/x', projectThreadChild: true },
+    });
+  };
+  add(1, 300); add(2, 100); add(3, 200); add(4, 50, undefined, '/x/other'); add(5, 1, 'Same title'); add(6, 2, 'Same title');
+  const names = Object.fromEntries(
+    (await new DesktopSessionClient(h.home, alive).getSessions(NOW)).map(item => [item.id, item.displayName]));
+  assert.deepEqual(names, {
+    local_1: 'game 3', local_2: 'game', local_3: 'game 2', local_4: 'other', local_5: 'Same title', local_6: 'Same title',
+  });
+});
