@@ -6244,6 +6244,7 @@ async function stamp(file) {
 // src/services/openaiSessions.ts
 var HOUR = 60 * 60 * 1e3;
 var RECENT_MS = HOUR;
+var UNLISTED_MS = 10 * 60 * 1e3;
 var ENTRY_LIFE_MS = 4 * HOUR;
 var LONGEST_TURN_MS = 24 * HOUR;
 function buildOpenAiItems({ records, activeThreads, startedChats }, asking, appRunning, nowMs) {
@@ -6259,8 +6260,10 @@ function buildOpenAiItems({ records, activeThreads, startedChats }, asking, appR
   if (appRunning) {
     for (const { id, expiresMs } of startedChats) {
       const startedMs = expiresMs - ENTRY_LIFE_MS;
-      const finished = (recordById.get(id)?.updatedMs ?? 0) >= startedMs;
-      if (!finished && nowMs - startedMs < RECENT_MS && startedMs < nowMs + 6e4) add(id, "chatgpt", "working");
+      const record = recordById.get(id);
+      const finished = (record?.updatedMs ?? 0) >= startedMs;
+      const longestMs = record ? RECENT_MS : UNLISTED_MS;
+      if (!finished && nowMs - startedMs < longestMs && startedMs < nowMs + 6e4) add(id, "chatgpt", "working");
     }
     for (const { id, sinceMs } of activeThreads) {
       if (nowMs - sinceMs < LONGEST_TURN_MS) add(id, "codex", asking.has(id) ? "asking" : "working");
@@ -6617,6 +6620,18 @@ ${svgText(y, 22, line)}`;
 </svg>`) : svg)}`;
 }
 
+// src/services/keyOrder.ts
+function numberKeys(keys) {
+  const last = Number.MAX_SAFE_INTEGER;
+  const inOrder = [...keys].sort(([, a], [, b]) => (a.row ?? last) - (b.row ?? last) || (a.column ?? last) - (b.column ?? last));
+  const counts = /* @__PURE__ */ new Map();
+  return new Map(inOrder.map(([id, { device }]) => {
+    const number = counts.get(device) ?? 0;
+    counts.set(device, number + 1);
+    return [id, number];
+  }));
+}
+
 // src/services/appLogos.ts
 var fs6 = __toESM(require("node:fs"));
 var zlib = __toESM(require("node:zlib"));
@@ -6878,9 +6893,9 @@ async function startInProject({ url, folder }, localId, open4 = openUrl) {
 }
 
 // src/actions/GhosttyWindowAction.ts
+var keyPlaces = /* @__PURE__ */ new Map();
 var buttonAssignments = /* @__PURE__ */ new Map();
 var activeActions = /* @__PURE__ */ new Map();
-var usedIndices = /* @__PURE__ */ new Set();
 var stateManager = null;
 var lastRenderedState = /* @__PURE__ */ new Map();
 var STATE_IMAGES = {
@@ -6904,6 +6919,8 @@ var keyDownTimestamps = /* @__PURE__ */ new Map();
 var START_NAMES = { claude: "Claude Code", claudeChat: "Claude Chat", chatgpt: "ChatGPT", codex: "Codex", ghostty: "Ghostty" };
 var LONG_PRESS_MS = 500;
 var MENU_TIMEOUT_MS = 1e4;
+var RENUMBER_MS = 50;
+var renumberTimeout = null;
 var _GhosttyWindowAction_decorators, _init, _a;
 _GhosttyWindowAction_decorators = [action({ UUID: "com.chfields.ghostty-claude.window" })];
 var GhosttyWindowAction = class extends (_a = SingletonAction) {
@@ -6921,38 +6938,30 @@ var GhosttyWindowAction = class extends (_a = SingletonAction) {
       });
       stateManager.start(1e3);
     }
-    let buttonIndex;
-    const payload = ev.payload;
-    const coords = payload.coordinates;
-    if (coords) {
-      const columns = 5;
-      buttonIndex = coords.row * columns + coords.column;
-    } else {
-      buttonIndex = 0;
-      while (usedIndices.has(buttonIndex)) {
-        buttonIndex++;
-      }
-    }
-    usedIndices.add(buttonIndex);
-    buttonAssignments.set(actionId, buttonIndex);
+    const { coordinates } = ev.payload;
+    keyPlaces.set(actionId, { device: ev.deviceId, ...coordinates });
+    this.renumber();
     await actionInstance.setTitle("");
-    const windows = stateManager.getWindows();
-    await this.updateButton(actionInstance, buttonIndex, windows);
+  }
+  /** Work out again which session each button shows, after one came or went */
+  renumber() {
+    buttonAssignments = numberKeys(keyPlaces);
+    if (renumberTimeout) clearTimeout(renumberTimeout);
+    renumberTimeout = setTimeout(() => {
+      if (stateManager) void this.updateAllButtons(stateManager.getWindows());
+    }, RENUMBER_MS);
   }
   /**
    * Called when a button disappears from the Stream Deck
    */
   async onWillDisappear(ev) {
     const actionId = ev.action.id;
-    const buttonIndex = buttonAssignments.get(actionId);
-    if (buttonIndex !== void 0) {
-      usedIndices.delete(buttonIndex);
-    }
     activeActions.delete(actionId);
-    buttonAssignments.delete(actionId);
+    keyPlaces.delete(actionId);
     keyDownTimestamps.delete(actionId);
     menuItems.delete(actionId);
     lastRenderedState.delete(actionId);
+    this.renumber();
     if (activeActions.size === 0 && stateManager) {
       stateManager.stop();
       stateManager = null;

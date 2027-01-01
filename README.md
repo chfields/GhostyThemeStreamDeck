@@ -66,7 +66,7 @@ Add as many as you like; 5 to 10 is typical. The plugin decides which session go
 | Working | Blue | It is working |
 | Not running | Gray | A Ghostty window without Claude |
 
-A small mark shows whose session it is: the Claude Code mascot, the OpenAI logo for ChatGPT, or the Codex flower. Within a state, the most recently finished comes first. Press a button to focus the Ghostty window, or open the session in the Claude or ChatGPT app.
+A small mark shows whose session it is: the Claude Code mascot, the OpenAI logo for ChatGPT, or the Codex flower. Within a state, the most recently finished comes first. Sessions fill your session buttons from the top left, skipping keys used for anything else. Press a button to focus the Ghostty window, or open the session in the Claude or ChatGPT app.
 
 **Start a new session** by pressing an empty button, marked with a plus sign. The buttons then show what you can start with the apps on this Mac, covering your last sessions if there isn't room. Press the X, or wait 10 seconds, to go back:
 
@@ -118,7 +118,7 @@ On plans that also have a 5-hour limit, both usage buttons show it above the wee
 
 - **Sessions that run in the cloud.** Claude has no documented way for a local program to read them. The exception is a Claude Project's cloud thread that runs commands on this Mac: its project button shows it as working, but can't tell when it is asking something or has finished.
 - **ChatGPT chats on another device** may not show until they finish.
-- **A new ChatGPT chat** shows as "New chat", and isn't counted in its project, until its first answer finishes. The app doesn't record its title or project before then.
+- **A new ChatGPT chat** shows as "New chat", and isn't counted in its project, until its first answer finishes. The app doesn't record its title or project before then. If that takes more than 10 minutes, the chat leaves the deck until it finishes, because one archived early looks the same.
 - **Some Codex approval prompts.** A thread shows as asking when it uses its permission or question tool. Other prompts may show as working.
 
 ## Where the information comes from

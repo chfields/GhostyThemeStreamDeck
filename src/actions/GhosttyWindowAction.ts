@@ -13,17 +13,16 @@ import { WindowStateManager } from '../services/WindowStateManager';
 import { WorkstreamInfo } from '../services/ThemePickerClient';
 import { DeckItem } from '../services/desktopSessions';
 import { labelImage } from '../services/buttonLabel';
+import { KeyPlace, numberKeys } from '../services/keyOrder';
 import { claudeCodeBadge, claudeLogo, codexLogo, openAiBadge, openAiLogo, startBadge } from '../services/appLogos';
 import { availableApps, openNewSession, placeChoices, StartApp, StartChoice } from '../services/startSession';
 
-// Map of action ID to assigned window index
-const buttonAssignments = new Map<string, number>();
+// Where each button is, and the index of the session it shows
+const keyPlaces = new Map<string, KeyPlace>();
+let buttonAssignments = new Map<string, number>();
 
 // Track all active actions
 const activeActions = new Map<string, Action>();
-
-// Track used indices to find lowest available
-const usedIndices = new Set<number>();
 
 // Shared state manager instance
 let stateManager: WindowStateManager | null = null;
@@ -59,6 +58,8 @@ const keyDownTimestamps = new Map<string, number>();
 const START_NAMES: Record<StartApp, string> = { claude: 'Claude Code', claudeChat: 'Claude Chat', chatgpt: 'ChatGPT', codex: 'Codex', ghostty: 'Ghostty' };
 const LONG_PRESS_MS = 500;
 const MENU_TIMEOUT_MS = 10000;
+const RENUMBER_MS = 50;
+let renumberTimeout: ReturnType<typeof setTimeout> | null = null;
 
 @action({ UUID: 'com.chfields.ghostty-claude.window' })
 export class GhosttyWindowAction extends SingletonAction {
@@ -85,31 +86,22 @@ export class GhosttyWindowAction extends SingletonAction {
       stateManager.start(1000);
     }
 
-    // Use physical position for consistent ordering across restarts
-    let buttonIndex: number;
-    const payload = ev.payload as { coordinates?: { row: number; column: number } };
-    const coords = payload.coordinates;
-    if (coords) {
-      // Calculate index from position: row * columns + column
-      // Standard Stream Deck has 5 columns, XL has 8, Mini has 3
-      const columns = 5;
-      buttonIndex = coords.row * columns + coords.column;
-    } else {
-      // Fallback: find lowest available index
-      buttonIndex = 0;
-      while (usedIndices.has(buttonIndex)) {
-        buttonIndex++;
-      }
-    }
-    usedIndices.add(buttonIndex);
-    buttonAssignments.set(actionId, buttonIndex);
+    const { coordinates } = ev.payload as { coordinates?: { row: number; column: number } };
+    keyPlaces.set(actionId, { device: ev.deviceId, ...coordinates });
+    this.renumber();
 
     // Names are drawn into the image, so clear any title Stream Deck would draw over it
     await actionInstance.setTitle('');
+  }
 
-    // Update this button with current state
-    const windows = stateManager.getWindows();
-    await this.updateButton(actionInstance, buttonIndex, windows);
+  /** Work out again which session each button shows, after one came or went */
+  private renumber(): void {
+    buttonAssignments = numberKeys(keyPlaces);
+    // A page's buttons arrive one at a time, so draw once they are all here
+    if (renumberTimeout) clearTimeout(renumberTimeout);
+    renumberTimeout = setTimeout(() => {
+      if (stateManager) void this.updateAllButtons(stateManager.getWindows());
+    }, RENUMBER_MS);
   }
 
   /**
@@ -118,18 +110,13 @@ export class GhosttyWindowAction extends SingletonAction {
   override async onWillDisappear(ev: WillDisappearEvent<object>): Promise<void> {
     const actionId = ev.action.id;
 
-    // Release the index
-    const buttonIndex = buttonAssignments.get(actionId);
-    if (buttonIndex !== undefined) {
-      usedIndices.delete(buttonIndex);
-    }
-
     // Remove from tracking
     activeActions.delete(actionId);
-    buttonAssignments.delete(actionId);
+    keyPlaces.delete(actionId);
     keyDownTimestamps.delete(actionId);
     menuItems.delete(actionId);
     lastRenderedState.delete(actionId);
+    this.renumber();
 
     // Stop state manager if no buttons left
     if (activeActions.size === 0 && stateManager) {

@@ -42,6 +42,14 @@ test('a finished one goes after an hour, and so does a chat that never finished'
   assert.deepEqual(states(data({ startedChats: [{ id: CHAT, expiresMs: NOW + 5 * MIN + LIFE }] })), [], 'an unexpected lifetime');
 });
 
+test('a chat the app never listed goes after ten minutes, as it may have been archived', () => {
+  const started = (minutes: number) => [{ id: CHAT, expiresMs: NOW - minutes * MIN + LIFE }];
+  assert.deepEqual(states(data({ startedChats: started(9) })), [[CHAT, 'working', 'New chat', 'chatgpt']]);
+  assert.deepEqual(states(data({ startedChats: started(11) })), []);
+  assert.deepEqual(states(data({ records: [chat(NOW - 90 * MIN)], startedChats: started(11) })),
+    [[CHAT, 'working', 'Trip ideas', 'chatgpt']], 'a listed chat keeps the hour');
+});
+
 test('nothing is working once the app has quit', () => {
   const d = data({
     records: [thread(NOW - MIN)], activeThreads: [{ id: THREAD, sinceMs: NOW - MIN }],
