@@ -5,6 +5,9 @@ import { buildDesktopItems, DeckItem, DesktopRecord, HookState, LiveSession } fr
 
 type Json = Record<string, unknown>;
 
+/** What the app calls every session a project starts, until it has a better name */
+const PROJECT_PLACEHOLDER = 'Local session (from a project)';
+
 /**
  * Reads the Claude desktop app's sessions from files Claude keeps on this Mac. Never writes.
  * The files are internal to Claude, so anything missing or unexpected is skipped, not an error.
@@ -13,18 +16,41 @@ export class DesktopSessionClient {
   private readonly sessionsDir: string;
   private readonly statesDir: string;
   private readonly recordsDir: string;
+  private readonly transcriptsDir: string;
   // There are over 100 records and they rarely change, so parse each only when it does
   private recordCache = new Map<string, { mtimeMs: number; record: DesktopRecord | null }>();
+  /** The thread that opened each session, by the session's Claude Code id. It never changes. */
+  private threadIds = new Map<string, string>();
 
   constructor(homeDir: string = os.homedir(), private readonly isAlive: (pid: number) => boolean = pidIsAlive) {
     this.sessionsDir = path.join(homeDir, '.claude', 'sessions');
     this.statesDir = path.join(homeDir, '.claude-states');
     this.recordsDir = path.join(homeDir, 'Library', 'Application Support', 'Claude', 'claude-code-sessions');
+    this.transcriptsDir = path.join(homeDir, '.claude', 'projects');
   }
 
   async getSessions(nowMs: number = Date.now()): Promise<DeckItem[]> {
     const [live, hooks, records] = await Promise.all([this.readLive(), this.readHooks(), this.readRecords()]);
-    return buildDesktopItems(live, hooks, records, nowMs);
+    const items = buildDesktopItems(live, hooks, records, nowMs);
+    const recordById = new Map(records.map(record => [record.sessionId, record]));
+    return Promise.all(items.map(async item => {
+      const threadId = item.projectFolder ? await this.threadOf(recordById.get(item.id)) : undefined;
+      return threadId ? { ...item, threadId } : item;
+    }));
+  }
+
+  /** A thread opens a session with a message that gives its own id, near the start of the session's transcript */
+  private async threadOf(record: DesktopRecord | undefined): Promise<string | undefined> {
+    if (!record?.cliSessionId) return undefined;
+    const known = this.threadIds.get(record.cliSessionId);
+    if (known) return known;
+    const folder = record.cwd.replace(/[^a-zA-Z0-9]/g, '-');
+    const start = await readStart(path.join(this.transcriptsDir, folder, `${record.cliSessionId}.jsonl`));
+    const id = start.match(/<relay from=\\"coordinator\\" session=\\"session_(\w+)\\"/)?.[1];
+    if (!id) return undefined;
+    const threadId = `rcw-${id.toLowerCase()}`;
+    this.threadIds.set(record.cliSessionId, threadId);
+    return threadId;
   }
 
   private async readLive(): Promise<LiveSession[]> {
@@ -84,14 +110,25 @@ function toRecord(json: Json | null): DesktopRecord | null {
   const sessionId = text(json?.sessionId);
   if (!json || !sessionId) return null;
   const spawn = json.remoteControlSpawn as Json | null | undefined;
+  const projectFolder = spawn?.projectThreadChild === true ? text(spawn.folder) : undefined;
+  const title = text(json.title);
+  const namedByFolder = projectFolder !== undefined && title === PROJECT_PLACEHOLDER;
   return {
     sessionId,
     cliSessionId: text(json.cliSessionId),
-    title: text(json.title),
+    title: namedByFolder ? workFolder(json, projectFolder) : title,
     cwd: text(json.cwd) ?? '',
     isArchived: json.isArchived === true,
-    projectFolder: spawn?.projectThreadChild === true ? text(spawn.folder) : undefined,
+    projectFolder,
+    namedByFolder,
+    createdAt: typeof json.createdAt === 'number' ? json.createdAt : undefined,
   };
+}
+
+/** The name of the folder a session last moved to, or of its project's folder if it hasn't moved */
+function workFolder(json: Json, projectFolder: string): string {
+  const moved = Array.isArray(json.shellFolders) ? text(json.shellFolders.at(-1)) : undefined;
+  return path.basename(moved ?? projectFolder);
 }
 
 function text(value: unknown): string | undefined {
@@ -117,6 +154,20 @@ async function readJson(file: string): Promise<Json | null> {
     return typeof json === 'object' && json !== null ? json as Json : null;
   } catch {
     return null;
+  }
+}
+
+/** The first 64 KB of a file, or nothing if it can't be read */
+async function readStart(file: string): Promise<string> {
+  let handle: fs.FileHandle | undefined;
+  try {
+    handle = await fs.open(file, 'r');
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(64 * 1024), 0, 64 * 1024, 0);
+    return buffer.toString('utf8', 0, bytesRead);
+  } catch {
+    return '';
+  } finally {
+    await handle?.close();
   }
 }
 

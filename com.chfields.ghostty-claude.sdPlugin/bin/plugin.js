@@ -3406,7 +3406,7 @@ var require_stream = __commonJS({
       };
       duplex._final = function(callback) {
         if (ws.readyState === ws.CONNECTING) {
-          ws.once("open", function open2() {
+          ws.once("open", function open4() {
             duplex._final(callback);
           });
           return;
@@ -3427,7 +3427,7 @@ var require_stream = __commonJS({
       };
       duplex._write = function(chunk2, encoding, callback) {
         if (ws.readyState === ws.CONNECTING) {
-          ws.once("open", function open2() {
+          ws.once("open", function open4() {
             duplex._write(chunk2, encoding, callback);
           });
           return;
@@ -5034,8 +5034,8 @@ var DeviceClient = class {
   }
 };
 var __isDebugMode = void 0;
-function get(path11, source) {
-  const props = path11.split(".");
+function get(path12, source) {
+  const props = path12.split(".");
   return props.reduce((obj, prop) => obj && obj[prop], source);
 }
 function isDebugMode() {
@@ -5395,11 +5395,11 @@ function getManifest() {
   return manifest ??= readManifest();
 }
 function readManifest() {
-  const path11 = (0, import_node_path.join)(process.cwd(), "manifest.json");
-  if (!(0, import_node_fs.existsSync)(path11)) {
+  const path12 = (0, import_node_path.join)(process.cwd(), "manifest.json");
+  if (!(0, import_node_fs.existsSync)(path12)) {
     throw new Error("Failed to read manifest.json as the file does not exist.");
   }
-  return JSON.parse((0, import_node_fs.readFileSync)(path11, {
+  return JSON.parse((0, import_node_fs.readFileSync)(path12, {
     encoding: "utf-8",
     flag: "r"
   }).toString());
@@ -5815,7 +5815,7 @@ var ThemePickerClient = class {
   /**
    * Make an HTTP request to the API
    */
-  request(method, path11) {
+  request(method, path12) {
     return new Promise(async (resolve3, reject) => {
       const port = await this.getPort();
       if (!port) {
@@ -5825,7 +5825,7 @@ var ThemePickerClient = class {
       const options = {
         hostname: "localhost",
         port,
-        path: path11,
+        path: path12,
         method,
         headers: {
           "Content-Type": "application/json"
@@ -5968,7 +5968,21 @@ function buildDesktopItems(live, hooks, records, nowMs) {
       items.push(toItem(record.sessionId, record.title || path3.basename(record.cwd), "asking", record.projectFolder));
     }
   }
-  return items;
+  return numberFolderNames(items, recordById);
+}
+function numberFolderNames(items, recordById) {
+  const createdAt = (item) => recordById.get(item.id)?.createdAt ?? 0;
+  const counts = /* @__PURE__ */ new Map();
+  const names = /* @__PURE__ */ new Map();
+  for (const { id, title } of items.filter((item) => recordById.get(item.id)?.namedByFolder).sort((a, b) => createdAt(a) - createdAt(b) || a.id.localeCompare(b.id))) {
+    const count = (counts.get(title) ?? 0) + 1;
+    counts.set(title, count);
+    if (count > 1) names.set(id, `${title} ${count}`);
+  }
+  return items.map((item) => {
+    const name = names.get(item.id);
+    return name ? { ...item, title: name, displayName: name } : item;
+  });
 }
 function toItem(id, title, claudeState, projectFolder) {
   return {
@@ -5993,18 +6007,40 @@ function newestBy(list, key, time) {
 }
 
 // src/services/DesktopSessionClient.ts
+var PROJECT_PLACEHOLDER = "Local session (from a project)";
 var DesktopSessionClient = class {
   constructor(homeDir = os2.homedir(), isAlive = pidIsAlive) {
     this.isAlive = isAlive;
     // There are over 100 records and they rarely change, so parse each only when it does
     this.recordCache = /* @__PURE__ */ new Map();
+    /** The thread that opened each session, by the session's Claude Code id. It never changes. */
+    this.threadIds = /* @__PURE__ */ new Map();
     this.sessionsDir = path4.join(homeDir, ".claude", "sessions");
     this.statesDir = path4.join(homeDir, ".claude-states");
     this.recordsDir = path4.join(homeDir, "Library", "Application Support", "Claude", "claude-code-sessions");
+    this.transcriptsDir = path4.join(homeDir, ".claude", "projects");
   }
   async getSessions(nowMs = Date.now()) {
     const [live, hooks, records] = await Promise.all([this.readLive(), this.readHooks(), this.readRecords()]);
-    return buildDesktopItems(live, hooks, records, nowMs);
+    const items = buildDesktopItems(live, hooks, records, nowMs);
+    const recordById = new Map(records.map((record) => [record.sessionId, record]));
+    return Promise.all(items.map(async (item) => {
+      const threadId = item.projectFolder ? await this.threadOf(recordById.get(item.id)) : void 0;
+      return threadId ? { ...item, threadId } : item;
+    }));
+  }
+  /** A thread opens a session with a message that gives its own id, near the start of the session's transcript */
+  async threadOf(record) {
+    if (!record?.cliSessionId) return void 0;
+    const known = this.threadIds.get(record.cliSessionId);
+    if (known) return known;
+    const folder = record.cwd.replace(/[^a-zA-Z0-9]/g, "-");
+    const start = await readStart(path4.join(this.transcriptsDir, folder, `${record.cliSessionId}.jsonl`));
+    const id = start.match(/<relay from=\\"coordinator\\" session=\\"session_(\w+)\\"/)?.[1];
+    if (!id) return void 0;
+    const threadId = `rcw-${id.toLowerCase()}`;
+    this.threadIds.set(record.cliSessionId, threadId);
+    return threadId;
   }
   async readLive() {
     const files = await readJsonFiles(await listJson(this.sessionsDir));
@@ -6058,14 +6094,23 @@ function toRecord(json) {
   const sessionId = text(json?.sessionId);
   if (!json || !sessionId) return null;
   const spawn2 = json.remoteControlSpawn;
+  const projectFolder = spawn2?.projectThreadChild === true ? text(spawn2.folder) : void 0;
+  const title = text(json.title);
+  const namedByFolder = projectFolder !== void 0 && title === PROJECT_PLACEHOLDER;
   return {
     sessionId,
     cliSessionId: text(json.cliSessionId),
-    title: text(json.title),
+    title: namedByFolder ? workFolder(json, projectFolder) : title,
     cwd: text(json.cwd) ?? "",
     isArchived: json.isArchived === true,
-    projectFolder: spawn2?.projectThreadChild === true ? text(spawn2.folder) : void 0
+    projectFolder,
+    namedByFolder,
+    createdAt: typeof json.createdAt === "number" ? json.createdAt : void 0
   };
+}
+function workFolder(json, projectFolder) {
+  const moved = Array.isArray(json.shellFolders) ? text(json.shellFolders.at(-1)) : void 0;
+  return path4.basename(moved ?? projectFolder);
 }
 function text(value) {
   return typeof value === "string" && value !== "" ? value : void 0;
@@ -6089,6 +6134,18 @@ async function readJson(file) {
     return null;
   }
 }
+async function readStart(file) {
+  let handle;
+  try {
+    handle = await fs3.open(file, "r");
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(64 * 1024), 0, 64 * 1024, 0);
+    return buffer.toString("utf8", 0, bytesRead);
+  } catch {
+    return "";
+  } finally {
+    await handle?.close();
+  }
+}
 async function modifiedAt(file) {
   try {
     return (await fs3.stat(file)).mtimeMs;
@@ -6110,11 +6167,11 @@ var import_node_child_process = require("node:child_process");
 var import_node_util = require("node:util");
 var DESKTOP_ID = /^local_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 var openUrl = (url) => (0, import_node_util.promisify)(import_node_child_process.execFile)("/usr/bin/open", [url]);
-async function openDesktopSession(id, open2 = openUrl) {
+async function openDesktopSession(id, open4 = openUrl) {
   if (!DESKTOP_ID.test(id)) {
     throw new Error(`Not a desktop session id: ${id}`);
   }
-  await open2(`claude://code/continue?session=${id}`);
+  await open4(`claude://code/continue?session=${id}`);
 }
 
 // src/services/OpenAiSessionClient.ts
@@ -6214,7 +6271,7 @@ function buildOpenAiItems({ records, activeThreads, startedChats }, asking, appR
 var PERMISSION = /\btools\.\w*request_permissions\s*\(/;
 var QUESTION = /\btools\.\w*request_user_input\s*\(/;
 function isAskingUser(log) {
-  const open2 = /* @__PURE__ */ new Map();
+  const open4 = /* @__PURE__ */ new Map();
   let autoReview = false;
   for (const line of log.split("\n")) {
     let entry;
@@ -6228,28 +6285,28 @@ function isAskingUser(log) {
     if (entry.type === "turn_context") {
       autoReview = payload.approvals_reviewer === "auto_review";
     } else if (entry.type === "event_msg" && payload.type === "task_started") {
-      open2.clear();
+      open4.clear();
     } else if (entry.type === "response_item" && /_call$/.test(String(payload.type))) {
       const name = String(payload.name);
       const input = String(payload.input ?? "");
-      if (name.endsWith("request_user_input") || QUESTION.test(input)) open2.set(payload.call_id, "question");
-      else if (name.endsWith("request_permissions") || PERMISSION.test(input)) open2.set(payload.call_id, "permission");
+      if (name.endsWith("request_user_input") || QUESTION.test(input)) open4.set(payload.call_id, "question");
+      else if (name.endsWith("request_permissions") || PERMISSION.test(input)) open4.set(payload.call_id, "permission");
     } else if (entry.type === "response_item" && /_call_output$/.test(String(payload.type))) {
-      open2.delete(payload.call_id);
+      open4.delete(payload.call_id);
     }
   }
-  return [...open2.values()].some((kind) => kind === "question" || !autoReview);
+  return [...open4.values()].some((kind) => kind === "question" || !autoReview);
 }
 
 // src/services/openOpenAiSession.ts
 var import_node_child_process3 = require("node:child_process");
 var import_node_util3 = require("node:util");
 var OPENAI_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-async function openOpenAiSession(id, kind, open2 = (args) => (0, import_node_util3.promisify)(import_node_child_process3.execFile)("/usr/bin/open", args)) {
+async function openOpenAiSession(id, kind, open4 = (args) => (0, import_node_util3.promisify)(import_node_child_process3.execFile)("/usr/bin/open", args)) {
   if (!OPENAI_ID.test(id)) {
     throw new Error(`Not a ChatGPT or Codex id: ${id}`);
   }
-  await open2(kind === "chatgpt" ? ["-b", "com.openai.codex", `https://chatgpt.com/c/${id}`] : [`codex://threads/${id}`]);
+  await open4(kind === "chatgpt" ? ["-b", "com.openai.codex", `https://chatgpt.com/c/${id}`] : [`codex://threads/${id}`]);
 }
 
 // src/services/OpenAiSessionClient.ts
@@ -6544,7 +6601,9 @@ function splitTitle(title) {
   return [letters.slice(0, end), letters.slice(end)].map((line) => {
     const text2 = line.join("").trim();
     const trimmed = [...text2];
-    return trimmed.length > MAX_LINE ? `${trimmed.slice(0, MAX_LINE - 1).join("")}\u2026` : text2;
+    if (trimmed.length <= MAX_LINE) return text2;
+    const number = text2.match(/ \d{1,2}$/)?.[0] ?? "";
+    return `${trimmed.slice(0, MAX_LINE - 1 - number.length).join("")}\u2026${number}`;
   });
 }
 function labelImage(svg, title, extra = "") {
@@ -6746,12 +6805,12 @@ function projectId(address2) {
 function chatGptProjectId(address2) {
   return address2?.trim().match(/^https:\/\/chatgpt\.com\/g\/(g-p-[0-9a-f]{32})(?:[-/?#]|$)/)?.[1];
 }
-async function openProject(address2, open2 = openUrl) {
+async function openProject(address2, open4 = openUrl) {
   const id = projectId(address2);
   if (!id) {
     throw new Error("Not a Claude project address");
   }
-  await open2(`claude://code/project/${id}`);
+  await open4(`claude://code/project/${id}`);
 }
 var COLOURS = {
   asking: "#EF4444",
@@ -6803,18 +6862,18 @@ function placeChoices(buttons, sessions, pressed, apps) {
   const choices = new Map(used.map((index, i) => [index, apps[i]]));
   return cancel ? choices.set(pressed, "cancel") : choices;
 }
-async function openNewSession(app, open2 = openUrl) {
-  await open2(LINKS[app]);
+async function openNewSession(app, open4 = openUrl) {
+  await open4(LINKS[app]);
 }
-async function startInProject({ url, folder }, localId, open2 = openUrl) {
+async function startInProject({ url, folder }, localId, open4 = openUrl) {
   const chatGptId = chatGptProjectId(url);
   if (chatGptId) {
     const id = await localId(chatGptId);
-    await open2(id ? `${LINKS.chatgpt}&projectId=${encodeURIComponent(id)}` : `https://chatgpt.com/g/${chatGptId}/project`);
+    await open4(id ? `${LINKS.chatgpt}&projectId=${encodeURIComponent(id)}` : `https://chatgpt.com/g/${chatGptId}/project`);
   } else if (folder) {
-    await open2(`${LINKS.claude}?folder=${encodeURIComponent(folder)}`);
+    await open4(`${LINKS.claude}?folder=${encodeURIComponent(folder)}`);
   } else {
-    await openProject(url, open2);
+    await openProject(url, open4);
   }
 }
 
@@ -7226,8 +7285,8 @@ var PAGES = {
   // The ChatGPT app has no link to its own usage page, so this one opens in the browser
   openai: "https://chatgpt.com/codex/cloud/settings/usage"
 };
-async function openUsagePage(app, open2 = openUrl) {
-  await open2(PAGES[app]);
+async function openUsagePage(app, open4 = openUrl) {
+  await open4(PAGES[app]);
 }
 
 // src/services/planUsage.ts
@@ -7454,6 +7513,67 @@ function values2(value) {
   return all.filter((each) => typeof each === "object" && each !== null);
 }
 
+// src/services/RemoteThreads.ts
+var fs11 = __toESM(require("node:fs/promises"));
+var os8 = __toESM(require("node:os"));
+var path10 = __toESM(require("node:path"));
+var REMOTE_ACTIVE_MS = 10 * 60 * 1e3;
+var FIRST_READ_BYTES = 2 * 1024 * 1024;
+var COMMAND = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) .*?\[remote-bash\] vmUser=(\S+) mounts=(.*) cmdLen=\d+/;
+function addThreads(sessions, threads) {
+  const opened = new Set(sessions.map((session) => session.threadId));
+  return [...sessions, ...threads.filter((thread) => !opened.has(thread.id))];
+}
+var RemoteThreads = class {
+  constructor(homeDir = os8.homedir()) {
+    this.threads = /* @__PURE__ */ new Map();
+    /** How much of which file has been read */
+    this.position = null;
+    this.reading = null;
+    this.file = path10.join(homeDir, "Library", "Logs", "Claude", "main.log");
+  }
+  /** The threads at work in a project's folder */
+  async itemsFor(folder, nowMs = Date.now()) {
+    await (this.reading ??= this.readNew().finally(() => {
+      this.reading = null;
+    }));
+    const name = path10.basename(folder);
+    if (!name) return [];
+    return [...this.threads].filter(([, { folders, lastMs }]) => folders.includes(name) && nowMs - lastMs < REMOTE_ACTIVE_MS).map(([id]) => ({
+      id,
+      source: "desktop",
+      title: id,
+      displayName: id,
+      claudeState: "working",
+      workstreamName: null,
+      projectFolder: folder
+    }));
+  }
+  async readNew() {
+    let handle;
+    try {
+      handle = await fs11.open(this.file, "r");
+      const { ino, size } = await handle.stat();
+      let offset = this.position ? this.position.offset : Math.max(0, size - FIRST_READ_BYTES);
+      if (this.position && (this.position.inode !== ino || size < offset)) offset = 0;
+      const { buffer, bytesRead } = await handle.read(Buffer.alloc(size - offset), 0, size - offset, offset);
+      const end = buffer.subarray(0, bytesRead).lastIndexOf("\n") + 1;
+      for (const line of buffer.toString("utf8", 0, end).split("\n")) this.note(line);
+      this.position = { inode: ino, offset: offset + end };
+    } catch {
+    } finally {
+      await handle?.close();
+    }
+  }
+  note(line) {
+    const match = line.match(COMMAND);
+    if (!match) return;
+    const [, day, time, id, mounts] = match;
+    const folders = mounts.split(",").map((mount) => mount.replace(/:[^:]*$/, ""));
+    this.threads.set(id, { folders, lastMs: (/* @__PURE__ */ new Date(`${day}T${time}`)).getTime() });
+  }
+};
+
 // src/actions/ProjectAction.ts
 var POLL_MS = 1e3;
 var HOLD_MS = 500;
@@ -7463,6 +7583,7 @@ var ProjectAction = class extends (_a3 = SingletonAction) {
   constructor() {
     super(...arguments);
     this.sessions = new DesktopSessionClient();
+    this.remoteThreads = new RemoteThreads();
     this.openAiSessions = new OpenAiSessionClient();
     this.openAiProjects = new OpenAiProjects();
     this.buttons = /* @__PURE__ */ new Map();
@@ -7551,7 +7672,7 @@ var ProjectAction = class extends (_a3 = SingletonAction) {
       const claude = once(() => this.sessions.getSessions());
       const chatGpt = once(() => Promise.all([this.openAiSessions.getSessions(), this.openAiProjects.chats()]));
       const summarize = async (folder, chatGptId) => {
-        if (!chatGptId) return summarizeProject(await claude(), folder);
+        if (!chatGptId) return summarizeProject(addThreads(await claude(), await this.remoteThreads.itemsFor(folder)), folder);
         const [items, chats] = await chatGpt();
         return summarizeProject(items, new Set(chats.filter((chat) => chat.project === chatGptId).map((chat) => chat.id)));
       };
@@ -7562,6 +7683,7 @@ var ProjectAction = class extends (_a3 = SingletonAction) {
         const image = chatGptId ? projectImage(name || "Project", summary, openAiLogo(), "no recent chats") : projectImage(name || "Project", summary, claudeLogo());
         if (image !== entry.shown) {
           await entry.button.setImage(image);
+          streamDeck.logger.info(`Project ${name || "Project"}: ${summary.state ?? "none"}, ${summary.count}`);
           entry.shown = image;
         }
       }));
@@ -7584,9 +7706,9 @@ function once(read) {
 
 // src/services/skydive.ts
 var import_node_child_process7 = require("node:child_process");
-var fs11 = __toESM(require("node:fs"));
-var os8 = __toESM(require("node:os"));
-var path10 = __toESM(require("node:path"));
+var fs12 = __toESM(require("node:fs"));
+var os9 = __toESM(require("node:os"));
+var path11 = __toESM(require("node:path"));
 var import_node_util6 = require("node:util");
 var SPEAK = "Speak to Skydive";
 var CANCEL = "Cancel voice connection";
@@ -7632,13 +7754,13 @@ async function useControls(press) {
   );
   return JSON.parse(stdout);
 }
-var isInstalled = () => fs11.existsSync(path10.join(os8.homedir(), ".codex", "skydive", "Skydive.app"));
+var isInstalled = () => fs12.existsSync(path11.join(os9.homedir(), ".codex", "skydive", "Skydive.app"));
 var noAccess = (error) => /assistive access|not authori[sz]ed|-25211|-1743/i.test(String(error));
 var Skydive = class {
-  constructor(installed = isInstalled, control = useControls, open2 = openUrl, wait = () => new Promise((resolve3) => setTimeout(resolve3, 300))) {
+  constructor(installed = isInstalled, control = useControls, open4 = openUrl, wait = () => new Promise((resolve3) => setTimeout(resolve3, 300))) {
     this.installed = installed;
     this.control = control;
-    this.open = open2;
+    this.open = open4;
     this.wait = wait;
   }
   /** Skydive's buttons as they were before the first of the given ones was pressed */

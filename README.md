@@ -90,6 +90,8 @@ Shows a Claude Project (beta) or a ChatGPT project as a folder, with the most ur
 A new button picks a project that isn't on another button on the page. Select the key to change the project or its name. For one that isn't listed, choose "Another project…" and paste its claude.ai or chatgpt.com address.
 
 - **Claude Projects** are listed once you have approved a folder for them on this Mac, under the folder's name. Sessions are matched by folder, so two projects using the same folder are counted together.
+- **A Claude Project's cloud threads** count as working when they run commands on this Mac, until 10 minutes after the last one. They are matched by the folder's name alone, so projects whose folders share a name both count them. A thread and the session it opens here count as one.
+- **Sessions a Claude Project opens without a title** are named after the folder they work in, and numbered when several share it. Rename one in the Claude app to use your own name.
 - **ChatGPT projects** include the Codex threads of a project on this Mac that is linked to them.
 
 ### Claude Usage
@@ -114,7 +116,7 @@ On plans that also have a 5-hour limit, both usage buttons show it above the wee
 
 ## Not covered
 
-- **Sessions that run in the cloud**, including a Claude Project's cloud threads. Claude has no documented way for a local program to read them.
+- **Sessions that run in the cloud.** Claude has no documented way for a local program to read them. The exception is a Claude Project's cloud thread that runs commands on this Mac: its project button shows it as working, but can't tell when it is asking something or has finished.
 - **ChatGPT chats on another device** may not show until they finish.
 - **A new ChatGPT chat** shows as "New chat", and isn't counted in its project, until its first answer finishes. The app doesn't record its title or project before then.
 - **Some Codex approval prompts.** A thread shows as asking when it uses its permission or question tool. Other prompts may show as working.
@@ -129,6 +131,8 @@ These files are internal to the apps, so an update could change them. If that ha
 | `~/.claude-states` | Whether Claude's last reply asked a question, written by GhosttyThemePicker's hooks |
 | `~/Library/Application Support/Claude/claude-code-sessions` | Session titles, and which are archived |
 | `~/Library/Application Support/Claude/remote-control-state.json` | The list of Claude Projects |
+| `~/Library/Logs/Claude/main.log` | When a Claude Project's cloud threads run commands on this Mac |
+| The start of a session's transcript in `~/.claude/projects` | Which cloud thread opened the session |
 | `~/.codex/sqlite/codex.db` | ChatGPT and Codex titles, update times, projects, and threads in progress |
 | `~/.codex/.codex-global-state.sqlite` | When each ChatGPT chat started its latest answer, and the list of projects |
 | `~/.codex/state_5.sqlite` and the logs it points to | Whether a busy Codex thread has an open request |

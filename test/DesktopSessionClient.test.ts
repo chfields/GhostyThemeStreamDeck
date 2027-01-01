@@ -103,3 +103,60 @@ test('only sessions a project started carry its folder', async (t) => {
   spawned('unexpected');
   assert.equal(await folder(), undefined);
 });
+
+test('a project\'s session with only the app\'s placeholder name is named after the folder it works in', async (t) => {
+  const h = makeHome(t);
+  h.session('idle');
+  const name = async (title: string, shellFolders?: unknown, projectThreadChild = true) => {
+    h.write(`${RECORDS}/local_1.json`, {
+      sessionId: 'local_1', cliSessionId: 'cli-1', title, cwd: '/x', isArchived: false, shellFolders,
+      remoteControlSpawn: { folder: '/x/projects', projectThreadChild },
+    });
+    return (await new DesktopSessionClient(h.home, alive).getSessions(NOW))[0].displayName;
+  };
+  const placeholder = 'Local session (from a project)';
+  assert.equal(await name(placeholder, ['/x/first', '/x/my-game/']), 'my-game');
+  assert.equal(await name(placeholder, []), 'projects');
+  assert.equal(await name(placeholder, 'unexpected'), 'projects');
+  assert.equal(await name('Build the game', ['/x/my-game']), 'Build the game');
+  assert.equal(await name(placeholder, ['/x/my-game'], false), placeholder);
+});
+
+test('a session a project\'s thread opened carries that thread\'s id, from the start of its transcript', async (t) => {
+  const h = makeHome(t);
+  h.session('busy');
+  const record = (projectThreadChild: boolean) => h.write(`${RECORDS}/local_1.json`, {
+    sessionId: 'local_1', cliSessionId: 'cli-1', title: 'T', cwd: '/x/my.app', isArchived: false,
+    remoteControlSpawn: { folder: '/x/my.app', projectThreadChild },
+  });
+  const client = new DesktopSessionClient(h.home, alive);
+  const threadId = async (from = client) => (await from.getSessions(NOW))[0].threadId;
+  const relay = (id: string) => `${JSON.stringify({
+    type: 'user', message: { content: `<relay from="coordinator" session="session_${id}" reason="spawn">\nGo` },
+  })}\n`;
+  record(true);
+  assert.equal(await threadId(), undefined); // nothing written yet
+  h.write('.claude/projects/-x-my-app/cli-1.jsonl', `{"type":"other"}\n${relay('01AbC')}${relay('01Later')}`);
+  assert.equal(await threadId(), 'rcw-01abc');
+  record(false);
+  assert.equal(await threadId(new DesktopSessionClient(h.home, alive)), undefined);
+});
+
+test('sessions named after the same folder are numbered, oldest first; names from the app are left alone', async (t) => {
+  const h = makeHome(t);
+  const add = (n: number, createdAt: number, title = 'Local session (from a project)', folder = '/x/game') => {
+    h.write(`.claude/sessions/${n}.json`, {
+      pid: n, sessionId: `cli-${n}`, hostSessionId: `local_${n}`, entrypoint: 'claude-desktop', cwd: '/x', status: 'idle', startedAt: n,
+    });
+    h.write(`${RECORDS}/local_${n}.json`, {
+      sessionId: `local_${n}`, cliSessionId: `cli-${n}`, title, cwd: '/x', isArchived: false, createdAt, shellFolders: [folder],
+      remoteControlSpawn: { folder: '/x', projectThreadChild: true },
+    });
+  };
+  add(1, 300); add(2, 100); add(3, 200); add(4, 50, undefined, '/x/other'); add(5, 1, 'Same title'); add(6, 2, 'Same title');
+  const names = Object.fromEntries(
+    (await new DesktopSessionClient(h.home, alive).getSessions(NOW)).map(item => [item.id, item.displayName]));
+  assert.deepEqual(names, {
+    local_1: 'game 3', local_2: 'game', local_3: 'game 2', local_4: 'other', local_5: 'Same title', local_6: 'Same title',
+  });
+});
