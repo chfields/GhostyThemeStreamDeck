@@ -3406,7 +3406,7 @@ var require_stream = __commonJS({
       };
       duplex._final = function(callback) {
         if (ws.readyState === ws.CONNECTING) {
-          ws.once("open", function open3() {
+          ws.once("open", function open4() {
             duplex._final(callback);
           });
           return;
@@ -3427,7 +3427,7 @@ var require_stream = __commonJS({
       };
       duplex._write = function(chunk2, encoding, callback) {
         if (ws.readyState === ws.CONNECTING) {
-          ws.once("open", function open3() {
+          ws.once("open", function open4() {
             duplex._write(chunk2, encoding, callback);
           });
           return;
@@ -5999,13 +5999,34 @@ var DesktopSessionClient = class {
     this.isAlive = isAlive;
     // There are over 100 records and they rarely change, so parse each only when it does
     this.recordCache = /* @__PURE__ */ new Map();
+    /** The thread that opened each session, by the session's Claude Code id. It never changes. */
+    this.threadIds = /* @__PURE__ */ new Map();
     this.sessionsDir = path4.join(homeDir, ".claude", "sessions");
     this.statesDir = path4.join(homeDir, ".claude-states");
     this.recordsDir = path4.join(homeDir, "Library", "Application Support", "Claude", "claude-code-sessions");
+    this.transcriptsDir = path4.join(homeDir, ".claude", "projects");
   }
   async getSessions(nowMs = Date.now()) {
     const [live, hooks, records] = await Promise.all([this.readLive(), this.readHooks(), this.readRecords()]);
-    return buildDesktopItems(live, hooks, records, nowMs);
+    const items = buildDesktopItems(live, hooks, records, nowMs);
+    const recordById = new Map(records.map((record) => [record.sessionId, record]));
+    return Promise.all(items.map(async (item) => {
+      const threadId = item.projectFolder ? await this.threadOf(recordById.get(item.id)) : void 0;
+      return threadId ? { ...item, threadId } : item;
+    }));
+  }
+  /** A thread opens a session with a message that gives its own id, near the start of the session's transcript */
+  async threadOf(record) {
+    if (!record?.cliSessionId) return void 0;
+    const known = this.threadIds.get(record.cliSessionId);
+    if (known) return known;
+    const folder = record.cwd.replace(/[^a-zA-Z0-9]/g, "-");
+    const start = await readStart(path4.join(this.transcriptsDir, folder, `${record.cliSessionId}.jsonl`));
+    const id = start.match(/<relay from=\\"coordinator\\" session=\\"session_(\w+)\\"/)?.[1];
+    if (!id) return void 0;
+    const threadId = `rcw-${id.toLowerCase()}`;
+    this.threadIds.set(record.cliSessionId, threadId);
+    return threadId;
   }
   async readLive() {
     const files = await readJsonFiles(await listJson(this.sessionsDir));
@@ -6096,6 +6117,18 @@ async function readJson(file) {
     return null;
   }
 }
+async function readStart(file) {
+  let handle;
+  try {
+    handle = await fs3.open(file, "r");
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(64 * 1024), 0, 64 * 1024, 0);
+    return buffer.toString("utf8", 0, bytesRead);
+  } catch {
+    return "";
+  } finally {
+    await handle?.close();
+  }
+}
 async function modifiedAt(file) {
   try {
     return (await fs3.stat(file)).mtimeMs;
@@ -6117,11 +6150,11 @@ var import_node_child_process = require("node:child_process");
 var import_node_util = require("node:util");
 var DESKTOP_ID = /^local_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 var openUrl = (url) => (0, import_node_util.promisify)(import_node_child_process.execFile)("/usr/bin/open", [url]);
-async function openDesktopSession(id, open3 = openUrl) {
+async function openDesktopSession(id, open4 = openUrl) {
   if (!DESKTOP_ID.test(id)) {
     throw new Error(`Not a desktop session id: ${id}`);
   }
-  await open3(`claude://code/continue?session=${id}`);
+  await open4(`claude://code/continue?session=${id}`);
 }
 
 // src/services/OpenAiSessionClient.ts
@@ -6221,7 +6254,7 @@ function buildOpenAiItems({ records, activeThreads, startedChats }, asking, appR
 var PERMISSION = /\btools\.\w*request_permissions\s*\(/;
 var QUESTION = /\btools\.\w*request_user_input\s*\(/;
 function isAskingUser(log) {
-  const open3 = /* @__PURE__ */ new Map();
+  const open4 = /* @__PURE__ */ new Map();
   let autoReview = false;
   for (const line of log.split("\n")) {
     let entry;
@@ -6235,28 +6268,28 @@ function isAskingUser(log) {
     if (entry.type === "turn_context") {
       autoReview = payload.approvals_reviewer === "auto_review";
     } else if (entry.type === "event_msg" && payload.type === "task_started") {
-      open3.clear();
+      open4.clear();
     } else if (entry.type === "response_item" && /_call$/.test(String(payload.type))) {
       const name = String(payload.name);
       const input = String(payload.input ?? "");
-      if (name.endsWith("request_user_input") || QUESTION.test(input)) open3.set(payload.call_id, "question");
-      else if (name.endsWith("request_permissions") || PERMISSION.test(input)) open3.set(payload.call_id, "permission");
+      if (name.endsWith("request_user_input") || QUESTION.test(input)) open4.set(payload.call_id, "question");
+      else if (name.endsWith("request_permissions") || PERMISSION.test(input)) open4.set(payload.call_id, "permission");
     } else if (entry.type === "response_item" && /_call_output$/.test(String(payload.type))) {
-      open3.delete(payload.call_id);
+      open4.delete(payload.call_id);
     }
   }
-  return [...open3.values()].some((kind) => kind === "question" || !autoReview);
+  return [...open4.values()].some((kind) => kind === "question" || !autoReview);
 }
 
 // src/services/openOpenAiSession.ts
 var import_node_child_process3 = require("node:child_process");
 var import_node_util3 = require("node:util");
 var OPENAI_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-async function openOpenAiSession(id, kind, open3 = (args) => (0, import_node_util3.promisify)(import_node_child_process3.execFile)("/usr/bin/open", args)) {
+async function openOpenAiSession(id, kind, open4 = (args) => (0, import_node_util3.promisify)(import_node_child_process3.execFile)("/usr/bin/open", args)) {
   if (!OPENAI_ID.test(id)) {
     throw new Error(`Not a ChatGPT or Codex id: ${id}`);
   }
-  await open3(kind === "chatgpt" ? ["-b", "com.openai.codex", `https://chatgpt.com/c/${id}`] : [`codex://threads/${id}`]);
+  await open4(kind === "chatgpt" ? ["-b", "com.openai.codex", `https://chatgpt.com/c/${id}`] : [`codex://threads/${id}`]);
 }
 
 // src/services/OpenAiSessionClient.ts
@@ -6753,12 +6786,12 @@ function projectId(address2) {
 function chatGptProjectId(address2) {
   return address2?.trim().match(/^https:\/\/chatgpt\.com\/g\/(g-p-[0-9a-f]{32})(?:[-/?#]|$)/)?.[1];
 }
-async function openProject(address2, open3 = openUrl) {
+async function openProject(address2, open4 = openUrl) {
   const id = projectId(address2);
   if (!id) {
     throw new Error("Not a Claude project address");
   }
-  await open3(`claude://code/project/${id}`);
+  await open4(`claude://code/project/${id}`);
 }
 var COLOURS = {
   asking: "#EF4444",
@@ -6810,18 +6843,18 @@ function placeChoices(buttons, sessions, pressed, apps) {
   const choices = new Map(used.map((index, i) => [index, apps[i]]));
   return cancel ? choices.set(pressed, "cancel") : choices;
 }
-async function openNewSession(app, open3 = openUrl) {
-  await open3(LINKS[app]);
+async function openNewSession(app, open4 = openUrl) {
+  await open4(LINKS[app]);
 }
-async function startInProject({ url, folder }, localId, open3 = openUrl) {
+async function startInProject({ url, folder }, localId, open4 = openUrl) {
   const chatGptId = chatGptProjectId(url);
   if (chatGptId) {
     const id = await localId(chatGptId);
-    await open3(id ? `${LINKS.chatgpt}&projectId=${encodeURIComponent(id)}` : `https://chatgpt.com/g/${chatGptId}/project`);
+    await open4(id ? `${LINKS.chatgpt}&projectId=${encodeURIComponent(id)}` : `https://chatgpt.com/g/${chatGptId}/project`);
   } else if (folder) {
-    await open3(`${LINKS.claude}?folder=${encodeURIComponent(folder)}`);
+    await open4(`${LINKS.claude}?folder=${encodeURIComponent(folder)}`);
   } else {
-    await openProject(url, open3);
+    await openProject(url, open4);
   }
 }
 
@@ -7233,8 +7266,8 @@ var PAGES = {
   // The ChatGPT app has no link to its own usage page, so this one opens in the browser
   openai: "https://chatgpt.com/codex/cloud/settings/usage"
 };
-async function openUsagePage(app, open3 = openUrl) {
-  await open3(PAGES[app]);
+async function openUsagePage(app, open4 = openUrl) {
+  await open4(PAGES[app]);
 }
 
 // src/services/planUsage.ts
@@ -7468,6 +7501,10 @@ var path10 = __toESM(require("node:path"));
 var REMOTE_ACTIVE_MS = 10 * 60 * 1e3;
 var FIRST_READ_BYTES = 2 * 1024 * 1024;
 var COMMAND = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) .*?\[remote-bash\] vmUser=(\S+) mounts=(.*) cmdLen=\d+/;
+function addThreads(sessions, threads) {
+  const opened = new Set(sessions.map((session) => session.threadId));
+  return [...sessions, ...threads.filter((thread) => !opened.has(thread.id))];
+}
 var RemoteThreads = class {
   constructor(homeDir = os8.homedir()) {
     this.threads = /* @__PURE__ */ new Map();
@@ -7616,7 +7653,7 @@ var ProjectAction = class extends (_a3 = SingletonAction) {
       const claude = once(() => this.sessions.getSessions());
       const chatGpt = once(() => Promise.all([this.openAiSessions.getSessions(), this.openAiProjects.chats()]));
       const summarize = async (folder, chatGptId) => {
-        if (!chatGptId) return summarizeProject([...await claude(), ...await this.remoteThreads.itemsFor(folder)], folder);
+        if (!chatGptId) return summarizeProject(addThreads(await claude(), await this.remoteThreads.itemsFor(folder)), folder);
         const [items, chats] = await chatGpt();
         return summarizeProject(items, new Set(chats.filter((chat) => chat.project === chatGptId).map((chat) => chat.id)));
       };
@@ -7701,10 +7738,10 @@ async function useControls(press) {
 var isInstalled = () => fs12.existsSync(path11.join(os9.homedir(), ".codex", "skydive", "Skydive.app"));
 var noAccess = (error) => /assistive access|not authori[sz]ed|-25211|-1743/i.test(String(error));
 var Skydive = class {
-  constructor(installed = isInstalled, control = useControls, open3 = openUrl, wait = () => new Promise((resolve3) => setTimeout(resolve3, 300))) {
+  constructor(installed = isInstalled, control = useControls, open4 = openUrl, wait = () => new Promise((resolve3) => setTimeout(resolve3, 300))) {
     this.installed = installed;
     this.control = control;
-    this.open = open3;
+    this.open = open4;
     this.wait = wait;
   }
   /** Skydive's buttons as they were before the first of the given ones was pressed */

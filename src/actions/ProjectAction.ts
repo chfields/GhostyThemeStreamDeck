@@ -9,7 +9,7 @@ import { OpenAiSessionClient } from '../services/OpenAiSessionClient';
 import { openDesktopSession, openUrl } from '../services/openDesktopSession';
 import { openOpenAiSession } from '../services/openOpenAiSession';
 import { chatGptProjectId, isNewButton, openProject, projectImage, summarizeProject } from '../services/project';
-import { RemoteThreads } from '../services/RemoteThreads';
+import { addThreads, RemoteThreads } from '../services/RemoteThreads';
 import { startInProject } from '../services/startSession';
 
 type ProjectSettings = {
@@ -135,7 +135,7 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
       const claude = once(() => this.sessions.getSessions());
       const chatGpt = once(() => Promise.all([this.openAiSessions.getSessions(), this.openAiProjects.chats()]));
       const summarize = async (folder: string, chatGptId?: string) => {
-        if (!chatGptId) return summarizeProject([...await claude(), ...await this.remoteThreads.itemsFor(folder)], folder);
+        if (!chatGptId) return summarizeProject(addThreads(await claude(), await this.remoteThreads.itemsFor(folder)), folder);
         const [items, chats] = await chatGpt();
         return summarizeProject(items, new Set(chats.filter(chat => chat.project === chatGptId).map(chat => chat.id)));
       };

@@ -121,3 +121,23 @@ test('a project\'s session with only the app\'s placeholder name is named after 
   assert.equal(await name('Build the game', ['/x/my-game']), 'Build the game');
   assert.equal(await name(placeholder, ['/x/my-game'], false), placeholder);
 });
+
+test('a session a project\'s thread opened carries that thread\'s id, from the start of its transcript', async (t) => {
+  const h = makeHome(t);
+  h.session('busy');
+  const record = (projectThreadChild: boolean) => h.write(`${RECORDS}/local_1.json`, {
+    sessionId: 'local_1', cliSessionId: 'cli-1', title: 'T', cwd: '/x/my.app', isArchived: false,
+    remoteControlSpawn: { folder: '/x/my.app', projectThreadChild },
+  });
+  const client = new DesktopSessionClient(h.home, alive);
+  const threadId = async (from = client) => (await from.getSessions(NOW))[0].threadId;
+  const relay = (id: string) => `${JSON.stringify({
+    type: 'user', message: { content: `<relay from="coordinator" session="session_${id}" reason="spawn">\nGo` },
+  })}\n`;
+  record(true);
+  assert.equal(await threadId(), undefined); // nothing written yet
+  h.write('.claude/projects/-x-my-app/cli-1.jsonl', `{"type":"other"}\n${relay('01AbC')}${relay('01Later')}`);
+  assert.equal(await threadId(), 'rcw-01abc');
+  record(false);
+  assert.equal(await threadId(new DesktopSessionClient(h.home, alive)), undefined);
+});

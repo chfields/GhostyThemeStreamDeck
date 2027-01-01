@@ -15,6 +15,8 @@ export interface DeckItem {
   workstreamName: string | null;
   /** Folder of the Claude Project that started this session, if one did */
   projectFolder?: string;
+  /** The project's remote thread that opened this session, as RemoteThreads names it */
+  threadId?: string;
   /** Set for a ChatGPT chat or Codex thread */
   openai?: OpenAiKind;
 }

@@ -10,6 +10,12 @@ const FIRST_READ_BYTES = 2 * 1024 * 1024;
 
 const COMMAND = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) .*?\[remote-bash\] vmUser=(\S+) mounts=(.*) cmdLen=\d+/;
 
+/** Add threads to the sessions on this Mac. One that opened a session is left out: the session says more about it. */
+export function addThreads(sessions: DeckItem[], threads: DeckItem[]): DeckItem[] {
+  const opened = new Set(sessions.map(session => session.threadId));
+  return [...sessions, ...threads.filter(thread => !opened.has(thread.id))];
+}
+
 /**
  * Finds a Claude Project's threads that run in the cloud but send their commands to this Mac. They aren't
  * sessions here; the only trace is a line in the Claude app's log for each command, naming the thread and the

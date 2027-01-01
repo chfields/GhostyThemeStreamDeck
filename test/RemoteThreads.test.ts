@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { REMOTE_ACTIVE_MS, RemoteThreads } from '../src/services/RemoteThreads';
+import { addThreads, REMOTE_ACTIVE_MS, RemoteThreads } from '../src/services/RemoteThreads';
 import { summarizeProject } from '../src/services/project';
 
 const NOW = new Date('2027-01-01T06:30:00').getTime();
@@ -62,4 +62,13 @@ test('carries on when the app starts a new log file', async () => {
 
 test('no log means no threads', async () => {
   assert.deepEqual(await new RemoteThreads('/nowhere').itemsFor('/x/app', NOW), []);
+});
+
+test('a thread and the session it opened on this Mac count once, with the session\'s state', () => {
+  const item = (id: string, claudeState: 'working' | 'asking', threadId?: string) => ({
+    id, source: 'desktop' as const, title: id, displayName: id, claudeState, workstreamName: null, projectFolder: '/x/app', threadId,
+  });
+  const all = addThreads([item('local_1', 'asking', 'rcw-a'), item('local_2', 'working')], [item('rcw-a', 'working'), item('rcw-b', 'working')]);
+  assert.deepEqual(ids(all), ['local_1', 'local_2', 'rcw-b']);
+  assert.deepEqual(summarizeProject(all, '/x/app'), { state: 'asking', count: 3, askingId: 'local_1' });
 });

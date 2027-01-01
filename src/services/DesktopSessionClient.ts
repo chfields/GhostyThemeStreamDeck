@@ -16,18 +16,41 @@ export class DesktopSessionClient {
   private readonly sessionsDir: string;
   private readonly statesDir: string;
   private readonly recordsDir: string;
+  private readonly transcriptsDir: string;
   // There are over 100 records and they rarely change, so parse each only when it does
   private recordCache = new Map<string, { mtimeMs: number; record: DesktopRecord | null }>();
+  /** The thread that opened each session, by the session's Claude Code id. It never changes. */
+  private threadIds = new Map<string, string>();
 
   constructor(homeDir: string = os.homedir(), private readonly isAlive: (pid: number) => boolean = pidIsAlive) {
     this.sessionsDir = path.join(homeDir, '.claude', 'sessions');
     this.statesDir = path.join(homeDir, '.claude-states');
     this.recordsDir = path.join(homeDir, 'Library', 'Application Support', 'Claude', 'claude-code-sessions');
+    this.transcriptsDir = path.join(homeDir, '.claude', 'projects');
   }
 
   async getSessions(nowMs: number = Date.now()): Promise<DeckItem[]> {
     const [live, hooks, records] = await Promise.all([this.readLive(), this.readHooks(), this.readRecords()]);
-    return buildDesktopItems(live, hooks, records, nowMs);
+    const items = buildDesktopItems(live, hooks, records, nowMs);
+    const recordById = new Map(records.map(record => [record.sessionId, record]));
+    return Promise.all(items.map(async item => {
+      const threadId = item.projectFolder ? await this.threadOf(recordById.get(item.id)) : undefined;
+      return threadId ? { ...item, threadId } : item;
+    }));
+  }
+
+  /** A thread opens a session with a message that gives its own id, near the start of the session's transcript */
+  private async threadOf(record: DesktopRecord | undefined): Promise<string | undefined> {
+    if (!record?.cliSessionId) return undefined;
+    const known = this.threadIds.get(record.cliSessionId);
+    if (known) return known;
+    const folder = record.cwd.replace(/[^a-zA-Z0-9]/g, '-');
+    const start = await readStart(path.join(this.transcriptsDir, folder, `${record.cliSessionId}.jsonl`));
+    const id = start.match(/<relay from=\\"coordinator\\" session=\\"session_(\w+)\\"/)?.[1];
+    if (!id) return undefined;
+    const threadId = `rcw-${id.toLowerCase()}`;
+    this.threadIds.set(record.cliSessionId, threadId);
+    return threadId;
   }
 
   private async readLive(): Promise<LiveSession[]> {
@@ -128,6 +151,20 @@ async function readJson(file: string): Promise<Json | null> {
     return typeof json === 'object' && json !== null ? json as Json : null;
   } catch {
     return null;
+  }
+}
+
+/** The first 64 KB of a file, or nothing if it can't be read */
+async function readStart(file: string): Promise<string> {
+  let handle: fs.FileHandle | undefined;
+  try {
+    handle = await fs.open(file, 'r');
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(64 * 1024), 0, 64 * 1024, 0);
+    return buffer.toString('utf8', 0, bytesRead);
+  } catch {
+    return '';
+  } finally {
+    await handle?.close();
   }
 }
 
