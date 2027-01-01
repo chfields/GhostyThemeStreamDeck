@@ -4,7 +4,7 @@ import { drawLogo, Logo } from './appLogos';
 import { svgText } from './svgText';
 import { STATE_PRIORITY } from './WindowStateManager';
 
-/** What a project's sessions on this Mac are doing. A Claude Project's cloud threads can't be read. */
+/** What a project's sessions are doing. A Claude Project's cloud threads count only while they run commands on this Mac. */
 export interface ProjectSummary {
   /** The most urgent state, or null with no sessions */
   state: ClaudeState | null;
