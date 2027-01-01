@@ -5,6 +5,9 @@ import { buildDesktopItems, DeckItem, DesktopRecord, HookState, LiveSession } fr
 
 type Json = Record<string, unknown>;
 
+/** What the app calls every session a project starts, until it has a better name */
+const PROJECT_PLACEHOLDER = 'Local session (from a project)';
+
 /**
  * Reads the Claude desktop app's sessions from files Claude keeps on this Mac. Never writes.
  * The files are internal to Claude, so anything missing or unexpected is skipped, not an error.
@@ -84,14 +87,22 @@ function toRecord(json: Json | null): DesktopRecord | null {
   const sessionId = text(json?.sessionId);
   if (!json || !sessionId) return null;
   const spawn = json.remoteControlSpawn as Json | null | undefined;
+  const projectFolder = spawn?.projectThreadChild === true ? text(spawn.folder) : undefined;
+  const title = text(json.title);
   return {
     sessionId,
     cliSessionId: text(json.cliSessionId),
-    title: text(json.title),
+    title: projectFolder && title === PROJECT_PLACEHOLDER ? workFolder(json, projectFolder) : title,
     cwd: text(json.cwd) ?? '',
     isArchived: json.isArchived === true,
-    projectFolder: spawn?.projectThreadChild === true ? text(spawn.folder) : undefined,
+    projectFolder,
   };
+}
+
+/** The name of the folder a session last moved to, or of its project's folder if it hasn't moved */
+function workFolder(json: Json, projectFolder: string): string {
+  const moved = Array.isArray(json.shellFolders) ? text(json.shellFolders.at(-1)) : undefined;
+  return path.basename(moved ?? projectFolder);
 }
 
 function text(value: unknown): string | undefined {

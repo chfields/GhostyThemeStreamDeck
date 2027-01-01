@@ -5993,6 +5993,7 @@ function newestBy(list, key, time) {
 }
 
 // src/services/DesktopSessionClient.ts
+var PROJECT_PLACEHOLDER = "Local session (from a project)";
 var DesktopSessionClient = class {
   constructor(homeDir = os2.homedir(), isAlive = pidIsAlive) {
     this.isAlive = isAlive;
@@ -6058,14 +6059,20 @@ function toRecord(json) {
   const sessionId = text(json?.sessionId);
   if (!json || !sessionId) return null;
   const spawn2 = json.remoteControlSpawn;
+  const projectFolder = spawn2?.projectThreadChild === true ? text(spawn2.folder) : void 0;
+  const title = text(json.title);
   return {
     sessionId,
     cliSessionId: text(json.cliSessionId),
-    title: text(json.title),
+    title: projectFolder && title === PROJECT_PLACEHOLDER ? workFolder(json, projectFolder) : title,
     cwd: text(json.cwd) ?? "",
     isArchived: json.isArchived === true,
-    projectFolder: spawn2?.projectThreadChild === true ? text(spawn2.folder) : void 0
+    projectFolder
   };
+}
+function workFolder(json, projectFolder) {
+  const moved = Array.isArray(json.shellFolders) ? text(json.shellFolders.at(-1)) : void 0;
+  return path4.basename(moved ?? projectFolder);
 }
 function text(value) {
   return typeof value === "string" && value !== "" ? value : void 0;

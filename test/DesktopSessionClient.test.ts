@@ -103,3 +103,21 @@ test('only sessions a project started carry its folder', async (t) => {
   spawned('unexpected');
   assert.equal(await folder(), undefined);
 });
+
+test('a project\'s session with only the app\'s placeholder name is named after the folder it works in', async (t) => {
+  const h = makeHome(t);
+  h.session('idle');
+  const name = async (title: string, shellFolders?: unknown, projectThreadChild = true) => {
+    h.write(`${RECORDS}/local_1.json`, {
+      sessionId: 'local_1', cliSessionId: 'cli-1', title, cwd: '/x', isArchived: false, shellFolders,
+      remoteControlSpawn: { folder: '/x/projects', projectThreadChild },
+    });
+    return (await new DesktopSessionClient(h.home, alive).getSessions(NOW))[0].displayName;
+  };
+  const placeholder = 'Local session (from a project)';
+  assert.equal(await name(placeholder, ['/x/first', '/x/my-game/']), 'my-game');
+  assert.equal(await name(placeholder, []), 'projects');
+  assert.equal(await name(placeholder, 'unexpected'), 'projects');
+  assert.equal(await name('Build the game', ['/x/my-game']), 'Build the game');
+  assert.equal(await name(placeholder, ['/x/my-game'], false), placeholder);
+});
