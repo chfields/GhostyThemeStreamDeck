@@ -66,7 +66,7 @@ Add as many as you like; 5 to 10 is typical. The plugin decides which session go
 | Working | Blue | It is working |
 | Not running | Gray | A Ghostty window without Claude |
 
-A small mark shows whose session it is: the Claude Code mascot, the OpenAI logo for ChatGPT, or the Codex flower. Within a state, the most recently finished comes first. Press a button to focus the Ghostty window, or open the session in the Claude or ChatGPT app.
+A small mark shows whose session it is: the Claude Code mascot, the OpenAI logo for ChatGPT, or the Codex flower. Within a state, the most recently finished comes first. Sessions fill your session buttons from the top left, skipping keys used for anything else. Press a button to focus the Ghostty window, or open the session in the Claude or ChatGPT app.
 
 **Start a new session** by pressing an empty button, marked with a plus sign. The buttons then show what you can start with the apps on this Mac, covering your last sessions if there isn't room. Press the X, or wait 10 seconds, to go back:
 
