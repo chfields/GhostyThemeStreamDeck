@@ -9,6 +9,7 @@ import { OpenAiSessionClient } from '../services/OpenAiSessionClient';
 import { openDesktopSession, openUrl } from '../services/openDesktopSession';
 import { openOpenAiSession } from '../services/openOpenAiSession';
 import { chatGptProjectId, isNewButton, openProject, projectImage, summarizeProject } from '../services/project';
+import { RemoteThreads } from '../services/RemoteThreads';
 import { startInProject } from '../services/startSession';
 
 type ProjectSettings = {
@@ -30,6 +31,7 @@ const HOLD_MS = 500;
 @action({ UUID: 'com.chfields.ghostty-claude.project' })
 export class ProjectAction extends SingletonAction<ProjectSettings> {
   private readonly sessions = new DesktopSessionClient();
+  private readonly remoteThreads = new RemoteThreads();
   private readonly openAiSessions = new OpenAiSessionClient();
   private readonly openAiProjects = new OpenAiProjects();
   private buttons = new Map<string, { button: Action; settings: ProjectSettings; shown: string }>();
@@ -133,7 +135,7 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
       const claude = once(() => this.sessions.getSessions());
       const chatGpt = once(() => Promise.all([this.openAiSessions.getSessions(), this.openAiProjects.chats()]));
       const summarize = async (folder: string, chatGptId?: string) => {
-        if (!chatGptId) return summarizeProject(await claude(), folder);
+        if (!chatGptId) return summarizeProject([...await claude(), ...await this.remoteThreads.itemsFor(folder)], folder);
         const [items, chats] = await chatGpt();
         return summarizeProject(items, new Set(chats.filter(chat => chat.project === chatGptId).map(chat => chat.id)));
       };
@@ -147,6 +149,7 @@ export class ProjectAction extends SingletonAction<ProjectSettings> {
           : projectImage(name || 'Project', summary, claudeLogo());
         if (image !== entry.shown) {
           await entry.button.setImage(image);
+          streamDeck.logger.info(`Project ${name || 'Project'}: ${summary.state ?? 'none'}, ${summary.count}`);
           entry.shown = image;
         }
       }));
